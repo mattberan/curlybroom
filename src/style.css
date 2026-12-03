@@ -93,3 +93,4 @@ select { font: inherit; background: #0d1a45; color: var(--ink); border-radius: 8
 .legend { font-size: 12px; opacity: .8; margin-top: 4px; }
 .legend .sw { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 12px; border-radius: 2px; }
 .sw.you { background: var(--acc); } .sw.prt { background: #8aa0c8; } .sw.cl { background: rgba(255,210,63,.35); }
+#prompt.top { top: 120px; }

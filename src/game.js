@@ -7,9 +7,19 @@ const R = SHEET.stoneR;
 // Skip's left = thrower's right (+x). Each sweeps across the stone at 45°, pushing it toward
 // the opposite side: the skip-left sweeper pushes toward skip's right (−x), and vice versa.
 export const SWEEPERS = [
-  { id: 'L', name: 'Kai', side: +1, push: -1, label: "skip's left" },
-  { id: 'R', name: 'Rowan', side: -1, push: +1, label: "skip's right" },
+  { id: 'L', name: 'Green', side: +1, push: -1, label: "skip's left" },
+  { id: 'R', name: 'Red', side: -1, push: +1, label: "skip's right" },
 ];
+
+export const TARGET_R = 0.25; // the green zone
+
+// Weights a skip can call (metres past the far tee line the stone would stop, unswept)
+export const WEIGHTS = [
+  { n: 'Guard', m: -6.0 }, { n: 'Top of the 12-foot', m: -1.8 }, { n: 'Top of the 4-foot', m: -0.6 },
+  { n: 'Tee line', m: 0 }, { n: 'Back 4-foot', m: 0.6 }, { n: 'Back line', m: 1.83 },
+  { n: 'Hack weight', m: 3.66 }, { n: 'Control weight', m: 6 }, { n: 'Normal takeout', m: 18 }, { n: 'Peel', m: 30 },
+];
+const gauss = () => { let u = 0, w = 0; while (!u) u = Math.random(); while (!w) w = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
 
 const CALL_INTERVAL = 0.25; // s between skip decisions
 const HYSTERESIS = 0.05;    // m improvement needed to change the call
@@ -18,8 +28,8 @@ const AI_REACTION = 0.35;   // s
 export function buildShot(ice, sc) {
   const stones = (sc.stones || []).map(s => makeStone(s.id, s.team, s.x, s.y));
   let aimX, weight, rot, curlSign;
-  if (sc.sandbox) {
-    ({ weight, aimX, rot, curlSign } = sc.sandbox);
+  if (sc.called) {
+    ({ weight, aimX, rot, curlSign } = sc.called);
   } else {
     rot = sc.rot; curlSign = sc.curlSign;
     const aimStone = sc.aimAt ? stones.find(s => s.id === sc.aimAt) : null;
@@ -65,6 +75,32 @@ export class Game {
     }));
     this.compliance = { good: 0, total: 0 };
     this.result = null;
+    this.success = false;
+    if (this.mode === 'call') {
+      // the skip sets the broom and calls weight + turn before the throw
+      this.state = 'aim';
+      const ws = sc.kind === 'hit' ? 8 : WEIGHTS.findIndex(w => w.m >= sc.target.y - SHEET.teeY - 0.3);
+      this.callAim = { x: sc.target.x + (sc.curlSign || 1) * -0.9, w: Math.max(0, ws), curlSign: sc.curlSign || 1 };
+    }
+  }
+
+  // Call-the-shot: the AI thrower throws at your broom, with your weight and turn — plus human error.
+  throwCalled() {
+    if (this.state !== 'aim') return;
+    const c = this.callAim, w = WEIGHTS[c.w];
+    const called = {
+      weight: w.m + gauss() * (0.45 + 0.04 * Math.abs(w.m)),
+      aimX: c.x + gauss() * 0.07,
+      rot: Math.max(1, 2.5 + gauss() * 0.35),
+      curlSign: c.curlSign,
+    };
+    const sc = { ...this.sc, called };
+    const shot = buildShot(this.ice, sc);
+    this.shot = shot;
+    this.sim = new Sim(this.ice, [shot.shooter, ...shot.stones]);
+    this.unswept = simulateSolo(this.ice, shot.shooter, null, { path: true, pathEvery: 24 });
+    this.thrown = called;
+    this.state = 'running';
   }
   reset() { this.load(this.sc); }
 
@@ -206,6 +242,12 @@ export class Game {
     }
     res.compliance = this.compliance.total ? this.compliance.good / this.compliance.total : null;
     res.touched = sh?.touched;
+    // success = the right stone finished in the green zone (or the takeout was made)
+    const aimed = sc.aimAt ? this.sim.stones.find(s => s.id === sc.aimAt) : null;
+    if (sc.kind === 'hit') res.success = this.sim.stones.filter(s => !s.shooter).every(s => !s.active);
+    else if (aimed) res.success = aimed.active && Math.hypot(aimed.x - sc.target.x, aimed.y - sc.target.y) < TARGET_R;
+    else res.success = !!sh?.active && res.dist < TARGET_R;
+    this.success = res.success;
     this.result = res;
     if (sh) this.trail.push([sh.x, sh.y]);
     this.ghost = this.trail.slice();

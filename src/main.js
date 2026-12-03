@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHEET, DT, DEFAULT_SETTINGS } from './physics.js';
-import { Game, SWEEPERS } from './game.js';
+import { Game, SWEEPERS, WEIGHTS, TARGET_R } from './game.js';
 import { SCENARIOS, sandboxScenario } from './scenarios.js';
 import { World } from './render/world.js';
 import { Input } from './input.js';
@@ -67,7 +67,13 @@ function loadScenario(sc) {
 
 function showPrompt() {
   const p = $('prompt');
-  if (game.state === 'ready') p.innerHTML = game.mode === 'skip'
+  p.classList.toggle('top', game.state === 'aim');
+  if (game.state === 'aim') {
+    const c = game.callAim; const side = c.x * screenSign();
+    p.innerHTML = `Call the shot — <b>${WEIGHTS[c.w].n}</b>, <b>${c.curlSign > 0 ? 'clockwise' : 'counter-clockwise'}</b>
+      <small>Broom ${Math.abs(c.x * 100).toFixed(0)} cm ${Math.abs(c.x) < 0.01 ? 'on the centre line' : side > 0 ? 'right of centre' : 'left of centre'} (your view) · curls to your ${c.curlSign * screenSign() > 0 ? 'right' : 'left'}<br>
+      ← → broom · ↑ ↓ weight · Q turn · SPACE throw</small>`;
+  } else if (game.state === 'ready') p.innerHTML = game.mode === 'skip'
     ? 'Press <b>SPACE</b> to throw<small>You are the skip — make calls with keys 1–6</small>'
     : `Press <b>SPACE</b> to throw<small>You are ${game.player.name} (${game.player.label}). Tap <b>W</b> to sweep, follow the skip.</small>`;
   else p.innerHTML = '';
@@ -85,15 +91,17 @@ function buildMenu() {
   const seg = (id, cb) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
     $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v);
   });
-  seg('opt-mode', v => { game.mode = v; });
+  seg('opt-mode', v => { game.mode = v; $('opt-me-wrap').classList.toggle('hidden', v !== 'sweep'); });
   seg('opt-me', v => { game.setPlayer(v); });
   const lab = () => {
-    $('lab-wv').textContent = (+$('lab-w').value).toFixed(1); $('lab-av').textContent = (+$('lab-a').value).toFixed(2);
+    const w = +$('lab-w').value, l = +$('lab-a').value;
+    $('lab-wv').textContent = `${Math.abs(w).toFixed(1)} m ${w < 0 ? 'short' : w > 0 ? 'long' : '— on the button'}`;
+    $('lab-av').textContent = l === 0 ? 'on line' : `${Math.abs(l * 100).toFixed(0)} cm ${l > 0 ? 'narrow' : 'wide'}`;
     $('lab-rv').textContent = (+$('lab-r').value).toFixed(1);
   };
   ['lab-w', 'lab-a', 'lab-r'].forEach(id => $(id).oninput = lab); lab();
   $('lab-go').onclick = () => startScenario(sandboxScenario({
-    weight: +$('lab-w').value, aimX: +$('lab-a').value, rot: +$('lab-r').value, curlSign: +$('lab-c').value,
+    weight: +$('lab-w').value, line: +$('lab-a').value, rot: +$('lab-r').value, curlSign: +$('lab-c').value,
   }));
   $('btn-settings').onclick = openSettings;
   $('btn-help').onclick = () => $('help').classList.remove('hidden');
@@ -102,7 +110,7 @@ function buildMenu() {
 }
 function startScenario(sc) {
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden');
-  camMode = game.mode === 'skip' ? 'skip' : 'auto';
+  camMode = game.mode === 'sweep' ? 'auto' : 'skip';
   paused = false; loadScenario(sc);
 }
 function openMenu() { paused = true; $('menu').classList.remove('hidden'); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); }
@@ -138,7 +146,8 @@ $('set-reset').onclick = () => { settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULT
 input.on(' ', () => {
   audio.init();
   if (paused) return;
-  if (game.state === 'ready') { game.start(); showPrompt(); }
+  if (game.state === 'aim') { game.throwCalled(); showPrompt(); }
+  else if (game.state === 'ready') { game.start(); showPrompt(); }
   else if (game.state === 'done') retry();
 });
 input.on('r', retry);
@@ -148,11 +157,18 @@ input.on('escape', () => {
   if (!$('help').classList.contains('hidden')) return $('help').classList.add('hidden');
   if ($('menu').classList.contains('hidden')) openMenu(); else if (game.sc) { $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); paused = false; }
 });
+const aimKey = (fn) => () => { if (game.state === 'aim') { fn(game.callAim); showPrompt(); } };
+const big = () => input.shift ? 0.2 : 0.05;
+input.on('arrowleft', aimKey(c => { c.x = Math.max(-2.2, Math.min(2.2, c.x - big() * screenSign())); }));
+input.on('arrowright', aimKey(c => { c.x = Math.max(-2.2, Math.min(2.2, c.x + big() * screenSign())); }));
+input.on('arrowup', aimKey(c => { c.w = Math.min(WEIGHTS.length - 1, c.w + 1); }));
+input.on('arrowdown', aimKey(c => { c.w = Math.max(0, c.w - 1); }));
+input.on('q', aimKey(c => { c.curlSign *= -1; }));
 input.on('tab', () => { if (game.mode === 'sweep') { game.setPlayer(game.partner.id); showPrompt(); } });
 input.on('c', () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length]; });
 input.on('p', () => { settings.showPred = !settings.showPred; saveSettings(); });
 ['OFF', 'HARD', 'CURL', 'STRAIGHT', 'CURL_HARD', 'STRAIGHT_HARD'].forEach((k, i) =>
-  input.on(String(i + 1), () => { if (game.mode === 'skip' && game.state === 'running') game.playerCall(k); }));
+  input.on(String(i + 1), () => { if (game.mode !== 'sweep' && game.state === 'running') game.playerCall(k); }));
 window.addEventListener('keydown', e => { if (e.key === 'Shift') ffwd = true; });
 window.addEventListener('keyup', e => { if (e.key === 'Shift') ffwd = false; });
 
@@ -171,8 +187,9 @@ function updateCamera(dt) {
     tmpP.set(x * 0.5, 2.7 + up * 1.6, -(y - 5.4 + up * 0.6)); tmpL.set(x, 0, -(y + 9 - up * 4.5));
   }
   else if (mode === 'skip') {
-    tmpP.set(game.shot.aimX * 0.3, 2.5, -(T + 3.4));
-    const ly = Math.max(y, T - 9); tmpL.set(x * 0.5, 0, -((ly + T) / 2 - 1));
+    if (game.state === 'aim') { tmpP.set(0, 4.4, -(T + 3.6)); tmpL.set(0, 0, -(T - 1.4)); }
+    else tmpP.set(game.shot.aimX * 0.3, 2.5, -(T + 3.4));
+    const ly = Math.max(y, T - 9); if (game.state !== 'aim') tmpL.set(x * 0.5, 0, -((ly + T) / 2 - 1));
   } else if (mode === 'top') {
     const cy = Math.min(T, Math.max(6, y + 2)); tmpP.set(0, 10.5, -(cy - 0.6)); tmpL.set(0, 0, -cy);
   } else { tmpP.set(5.6, 4.2, -(y - 3)); tmpL.set(x, 0, -(y + 2.5)); }
@@ -186,50 +203,50 @@ function updateCamera(dt) {
 const screenSign = () => (resolvedCam === 'skip' ? -1 : 1);
 
 // ---------- figures ----------------------------------------------------------
-const JACKETS = { L: 0xd1202f, R: 0xb01a28 };
-let simTimeVis = 0;
+const JACKETS = { L: 0x1fae4b, R: 0xd1202f };
 function poseFigures(dt) {
   const sh = game.sim.shooter;
   const sx = sh.x, sy = sh.y;
   const running = game.state === 'running' && sh.active && sh.moving && !sh.touched;
+  const speed = running ? Math.hypot(sh.vx, sh.vy) : 0;
+  const party = game.state === 'done' && game.success;
   for (const s of game.sweepers) {
     const f = world.ensureSweeper(s, JACKETS[s.id]);
     const side = s.side; // +1 = +x side
-    const bodyX = sx + side * 0.6, bodyY = sy + (game.state === 'ready' ? 0.9 : 0.12);
+    // after the shot the sweepers stop where they are
+    if (game.state !== 'done' || !f.endPos) f.endPos = [sx + side * 0.62, sy + (game.state === 'ready' ? -0.6 : 0.1)];
+    const pos = f.endPos;
     const th = s.angle * Math.PI / 180;
-    let head, rot, along, across;
     const p = s.pressure;
     f.strokePh = (f.strokePh || 0) + dt * (2.2 + 2.8 * p) * Math.PI * 2 * (p > 0.05 ? 1 : 0);
     const st = Math.sin(f.strokePh);
+    let padAt, padYaw;
     if (s.mode === 'channel') {
-      head = [sx + st * 0.06, sy + 0.42]; rot = Math.PI / 2; along = 0.16; across = 0.09;
+      padAt = [sx + st * 0.06, sy + 0.42]; padYaw = Math.PI / 2;
+      if (running && s.effort > 0.02) world.paintChannel(sx, sy + 0.42, 0.2, 0.1, 0, Math.min(0.5, s.effort * 0.22));
     } else {
-      // stroke axis (cos th, sin th) in sim coords; pad long axis is perpendicular to it
+      // stroke axis (cos th, sin th) in sim coords; the pad is perpendicular to the stroke
       const ax = Math.cos(th), ay = Math.sin(th);
       const bx = sx + side * 0.08, by = sy + 0.42;
       const amp = 0.17 * Math.min(1, p * 1.5 + 0.2);
-      head = [bx + ax * amp * st, by + ay * amp * st]; rot = th + Math.PI / 2; along = 0.12; across = 0.22;
-      if (running && s.effort > 0.02) world.paintChannel(bx, by, along, across, -th, Math.min(0.5, s.effort * 0.22));
+      padAt = [bx + ax * amp * st, by + ay * amp * st]; padYaw = th + Math.PI / 2;
+      if (running && s.effort > 0.02) world.paintChannel(bx, by, 0.12, 0.22, -th, Math.min(0.5, s.effort * 0.22));
     }
-    if (s.mode === 'channel' && running && s.effort > 0.02) world.paintChannel(sx, sy + 0.42, 0.2, 0.1, 0, Math.min(0.5, s.effort * 0.22));
-    if (p < 0.05 && game.state !== 'ready') { head = [sx + side * 0.35, sy + 0.55]; }
-    const dx = head[0] - bodyX, dz = -(head[1] - bodyY);
-    const yaw = Math.atan2(-dx, -dz);
-    const lean = 0.2 + 0.55 * p;
-    world.poseFigure(f, bodyX, bodyY, yaw, lean, head, rot, dt, running);
-    f.headGrp.position.y = p < 0.05 ? 0.05 : 0;
-    const mine = !s.ai && game.mode === 'sweep';
-    f.ring.material.opacity = mine ? 0.8 : 0;
+    const idle = p < 0.05;
+    if (idle) padAt = [pos[0] - side * 0.28, pos[1] + 0.45];
+    f.pose({ pos, speed, padAt, padYaw, lean: idle ? 0.05 : p, lift: idle ? 0.04 : 0, dt, celebrate: party });
+    f.ring.material.opacity = !s.ai && game.mode === 'sweep' ? 0.8 : 0;
   }
-  // skip holds the broom at the aim point until the stone is past the far hog line
+  // skip: holds the broom at the aim point until the stone is past the far hog line
   const k = world.skipFig;
-  const ax = game.shot.aimX;
-  const holding = game.state === 'ready' || sy < SHEET.hogFar - 2;
-  const bx = holding ? ax + 0.15 : Math.max(-1.9, Math.min(1.9, sx + 0.9)), by = holding ? T + 0.75 : Math.max(T - 1.5, Math.min(T + 2.2, sy + 1.6));
-  const hd = holding ? [ax, T] : [bx - 0.25, by - 0.35];
-  k.root.visible = k.handle.visible = k.headGrp.visible = resolvedCam !== 'skip';
-  k.arms.forEach(a => a.visible = k.root.visible);
-  world.poseFigure(k, bx, by, Math.atan2(-(hd[0] - bx), (hd[1] - by)), holding ? 0.45 : 0.25, hd, 0, dt, false);
+  k.visible = resolvedCam !== 'skip';
+  world.aimMarker.visible = game.state === 'aim' && resolvedCam === 'skip';
+  if (world.aimMarker.visible) world.aimMarker.position.set(game.callAim.x, 0, -T);
+  const ax = game.state === 'aim' ? game.callAim.x : game.shot.aimX;
+  const holding = game.state === 'ready' || game.state === 'aim' || sy < SHEET.hogFar - 2;
+  const bx = holding ? ax + 0.2 : Math.max(-1.9, Math.min(1.9, sx + 0.9)), by = holding ? T + 0.85 : Math.max(T - 1.5, Math.min(T + 2.2, sy + 1.6));
+  const pad = holding ? [ax, T] : [bx - 0.3, by - 0.4];
+  k.pose({ pos: [bx, by], speed: 0, padAt: pad, padYaw: 0, lean: holding ? 0.35 : 0.1, dt, celebrate: party, crouch: holding ? 0.12 : 0 });
 }
 
 // ---------- HUD ---------------------------------------------------------------
@@ -247,8 +264,16 @@ function hud() {
     $('call-sub').textContent = game.state === 'ready' ? '' : c.sub;
     $('call').classList.remove('pop'); void $('call').offsetWidth; $('call').classList.add('pop');
   }
-  $('call-who').textContent = game.mode === 'skip' ? 'YOUR CALL' : 'SKIP';
-  if (game.state === 'ready') $('call-txt').textContent = '';
+  if (game.state === 'aim') showPrompt();
+  $('call-who').textContent = game.mode !== 'sweep' ? 'YOUR CALL' : 'SKIP';
+  if (game.state === 'ready' || game.state === 'aim') $('call-txt').textContent = '';
+  if (game.state === 'done' && hud.doneFor !== game.result) {
+    hud.doneFor = game.result;
+    $('call-txt').className = game.success ? 'c-CURL' : 'c-OFF';
+    $('call-txt').textContent = game.success ? 'IN THE GREEN!' : 'WHOA.';
+    $('call-sub').textContent = game.success ? 'Nice sweeping 🎉' : '';
+    if (game.success) audio.say('Yes! In the green!');
+  }
 
   const me = game.player, partner = game.partner;
   const role = s => {
@@ -297,7 +322,7 @@ function hud() {
   const names = $('names'); let html = '';
   for (const s of game.sweepers) {
     const f = world.sweeperFigs[s.id]; if (!f) continue;
-    projV.set(0, 1.45, 0); f.root.localToWorld(projV); projV.project(world.camera);
+    projV.copy(f.headAnchor); projV.project(world.camera);
     if (projV.z > 1) continue;
     const x = (projV.x + 1) / 2 * innerWidth, y = (1 - projV.y) / 2 * innerHeight;
     const [rl] = role(s);
@@ -344,13 +369,14 @@ function drawMini() {
   dots(game.ghost, 'rgba(110,120,140,.6)', 1.8);
   dots(game.trail, '#c8202f', 2);
   const tg = game.sc.target;
-  g.strokeStyle = '#11b864'; g.lineWidth = 2; g.beginPath(); g.arc(X(tg.x), Y(tg.y), 0.18 * s, 0, 7); g.stroke();
+  g.fillStyle = 'rgba(17,184,100,.25)'; g.strokeStyle = '#11b864'; g.lineWidth = 2; g.beginPath(); g.arc(X(tg.x), Y(tg.y), TARGET_R * s, 0, 7); g.fill(); g.stroke();
   for (const st of game.sim.stones) if (st.active) {
     g.fillStyle = '#666'; g.beginPath(); g.arc(X(st.x), Y(st.y), R * s, 0, 7); g.fill();
     g.fillStyle = st.team === 'red' ? '#d1202f' : '#f2c81c'; g.beginPath(); g.arc(X(st.x), Y(st.y), R * s * 0.6, 0, 7); g.fill();
   }
   // skip's broom
-  g.fillStyle = '#123a7a'; g.fillRect(X(game.shot.aimX) - 4, Y(T) - 2, 8, 4);
+  const bxm = game.state === 'aim' ? game.callAim.x : game.shot.aimX;
+  g.fillStyle = '#123a7a'; g.fillRect(X(bxm) - 5, Y(T) - 2, 10, 4);
 }
 
 // ---------- results -----------------------------------------------------------
@@ -387,6 +413,11 @@ function showResults() {
   if (r.hogTime) lines.push(`Hog-to-hog: <b>${r.hogTime.toFixed(2)} s</b>.`);
   if (r.compliance != null && game.mode === 'sweep') lines.push(`You were on the skip's call <b>${Math.round(r.compliance * 100)}%</b> of the time.`);
   if (settings.teaching) lines.push('<i>Teaching mode was on — effects were exaggerated.</i>');
+  if (r.success) head = '🎉 In the green! ' + (sc.kind === 'hit' ? '— takeout made' : '');
+  if (game.mode === 'call' && game.thrown) {
+    const t = game.thrown, ws = WEIGHTS[game.callAim.w];
+    lines.unshift(`You called <b>${ws.n}</b>; the thrower delivered ${Math.abs(t.weight - ws.m).toFixed(1)} m ${t.weight < ws.m ? 'light' : 'heavy'} and ${Math.abs((t.aimX - game.callAim.x) * 100).toFixed(0)} cm off your broom.`);
+  }
   $('res-h').textContent = head;
   $('res-body').innerHTML = lines.map(l => `<div>${l}</div>`).join('');
   drawTimeline();
@@ -433,8 +464,8 @@ function frame(now) {
     const ev = game.sim.events;
     for (let i = prevEvents; i < ev.length; i++) if (ev[i].type === 'hit') audio.hit(0.8);
     prevEvents = ev.length;
-    if (game.state === 'done' && $('results').classList.contains('hidden') && !game.shownResults) { game.shownResults = true; setTimeout(showResults, 700); }
-    if (game.state === 'ready') prevEvents = 0;
+    if (game.state === 'done' && $('results').classList.contains('hidden') && !game.shownResults) { game.shownResults = true; setTimeout(showResults, game.success ? 2800 : 700); }
+    if (game.state === 'ready' || game.state === 'aim') prevEvents = 0;
     // channel slowly refreezes
     fadeAcc += dt; if (fadeAcc > 0.1) { world.fadeChannel(0.012); fadeAcc = 0; }
     world.syncStones(game.sim.stones);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SHEET } from '../physics.js';
+import { Figure } from './figure.js';
 import { iceTexture, graniteTexture, dotTexture, bannerTexture, SHEET_LEN } from './textures.js';
 
 // sim (x, y) -> world (x, 0, -y)
@@ -37,8 +38,7 @@ export class World {
     this.sweeperFigs = {};
     this.dotTex = dotTexture();
     this.buildOverlays();
-    this.skipFig = this.makeFigure(0x1d3f8f, true);
-    scene.add(this.skipFig.root);
+    this.skipFig = new Figure(scene, { jacket: 0x1d3f8f, padColor: 0x1d3f8f });
   }
 
   buildArena() {
@@ -105,9 +105,21 @@ export class World {
     scene.add(m);
 
     // target marker (green zone)
-    const tgt = this.target = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 48),
-      new THREE.MeshBasicMaterial({ color: 0x33ff99, transparent: true, opacity: 0.75, depthWrite: false }));
-    tgt.rotation.x = -Math.PI / 2; tgt.renderOrder = 3; scene.add(tgt);
+    const tgt = this.target = new THREE.Group();
+    const ringM = new THREE.Mesh(new THREE.RingGeometry(0.21, 0.25, 64), new THREE.MeshBasicMaterial({ color: 0x33ff99, transparent: true, opacity: 0.85, depthWrite: false }));
+    const fillM = new THREE.Mesh(new THREE.CircleGeometry(0.21, 64), new THREE.MeshBasicMaterial({ color: 0x33ff99, transparent: true, opacity: 0.18, depthWrite: false }));
+    for (const m of [ringM, fillM]) { m.rotation.x = -Math.PI / 2; m.renderOrder = 3; tgt.add(m); }
+    scene.add(tgt);
+
+    // skip's broom marker (what the thrower aims at) — shown while calling the shot
+    const am = this.aimMarker = new THREE.Group();
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0x806000 }));
+    stick.position.y = 0.25;
+    const padm = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.09), new THREE.MeshStandardMaterial({ color: 0x1d3f8f, emissive: 0x0a2a88, emissiveIntensity: 0.6 }));
+    padm.position.y = 0.02;
+    const glow = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 40), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.004;
+    am.add(stick, padm, glow); am.visible = false; scene.add(am);
 
     const mkPts = (color, size, opacity) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 2000), 3));
@@ -172,71 +184,9 @@ export class World {
     for (const [id, m] of this.stoneMeshes) if (!seen.has(id)) { this.scene.remove(m); this.stoneMeshes.delete(id); }
   }
 
-  // ---- figures ------------------------------------------------------------
-  makeFigure(jacket, isSkip = false) {
-    const root = new THREE.Group();
-    const skin = new THREE.MeshStandardMaterial({ color: 0xe0b898, roughness: 0.7 });
-    const jac = new THREE.MeshStandardMaterial({ color: jacket, roughness: 0.6 });
-    const pants = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.8 });
-    const hip = new THREE.Group(); hip.position.y = 0.9; root.add(hip);
-    const legs = [];
-    for (const sx of [-1, 1]) {
-      const leg = new THREE.Group(); leg.position.set(sx * 0.1, 0, 0);
-      const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.72, 4, 8), pants); l.position.y = -0.45; l.castShadow = true;
-      leg.add(l); hip.add(leg); legs.push(leg);
-    }
-    const torso = new THREE.Group(); hip.add(torso);
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 12), jac); body.position.y = 0.33; body.castShadow = true; torso.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), skin); head.position.y = 0.74; head.castShadow = true; torso.add(head);
-    const toque = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), jac); toque.position.y = 0.76; torso.add(toque);
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff })); pom.position.y = 0.88; torso.add(pom);
-    // broom: carbon-fibre handle + pad head (head is a separate world-space object so it can sit on the ice)
-    const handleMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.3, metalness: 0.3 });
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 8), handleMat); handle.castShadow = true;
-    const headGrp = new THREE.Group();
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, 0.085), new THREE.MeshStandardMaterial({ color: isSkip ? 0x1d3f8f : jacket, roughness: 0.9 }));
-    pad.position.y = 0.03; pad.castShadow = true; headGrp.add(pad);
-    const fabric = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.012, 0.09), new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 1 }));
-    fabric.position.y = 0.006; headGrp.add(fabric);
-    this.scene.add(handle, headGrp);
-    // arms as simple capsules from shoulders toward the handle
-    const arms = [0, 1].map(() => { const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.45, 4, 8), jac); a.castShadow = true; this.scene.add(a); return a; });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.4, 40), new THREE.MeshBasicMaterial({ color: 0x33ff99, transparent: true, opacity: 0.0, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.004; root.add(ring);
-    root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    return { root, hip, torso, legs, handle, headGrp, arms, ring, phase: 0 };
-  }
-
   ensureSweeper(s, jacket) {
-    if (!this.sweeperFigs[s.id]) { const f = this.makeFigure(jacket); this.scene.add(f.root); this.sweeperFigs[s.id] = f; }
+    if (!this.sweeperFigs[s.id]) this.sweeperFigs[s.id] = new Figure(this.scene, { jacket });
     return this.sweeperFigs[s.id];
-  }
-
-  // place a figure + broom; head = sim position of broom head, headRot = yaw of the pad
-  poseFigure(f, bodyX, bodyY, faceYaw, lean, head, headRot, dt, walking) {
-    f.root.position.set(bodyX, 0, -bodyY); f.root.rotation.y = faceYaw;
-    f.torso.rotation.x = -lean; f.hip.position.y = 0.9 - lean * 0.18;
-    f.phase += dt * (walking ? 7 : 0);
-    f.legs[0].rotation.x = Math.sin(f.phase) * 0.35 * (walking ? 1 : 0);
-    f.legs[1].rotation.x = -Math.sin(f.phase) * 0.35 * (walking ? 1 : 0);
-    const hw = new THREE.Vector3(head[0], 0, -head[1]);
-    f.headGrp.position.copy(hw); f.headGrp.rotation.y = headRot;
-    // handle runs from the pad up toward the sweeper's chest
-    f.root.updateMatrixWorld(true);
-    const chest = new THREE.Vector3(0, 0.38, 0); f.torso.localToWorld(chest);
-    const top = chest.clone().add(chest.clone().sub(hw).multiplyScalar(0.18));
-    const mid = hw.clone().add(top).multiplyScalar(0.5);
-    const len = hw.distanceTo(top);
-    f.handle.position.copy(mid); f.handle.scale.set(1, len, 1);
-    f.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(hw).normalize());
-    // hands at 1/3 and 2/3 up the handle
-    const sh = new THREE.Vector3(0, 0.5, 0); f.torso.localToWorld(sh);
-    [0.45, 0.8].forEach((k, i) => {
-      const hand = hw.clone().lerp(top, k); const a = f.arms[i];
-      a.position.copy(hand.clone().add(sh).multiplyScalar(0.5));
-      a.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), sh.clone().sub(hand).normalize());
-      a.scale.set(1, Math.max(0.5, hand.distanceTo(sh) / 0.55), 1);
-    });
   }
 
   resize(w, h) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }

@@ -29,10 +29,11 @@ export class Input {
   key(e, down) {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     const k = e.key.toLowerCase();
+    this.shift = e.shiftKey;
     if (k === 'tab') e.preventDefault();
     if (k === 'w' && down && !e.repeat) this.taps.push(performance.now());
     if (k === 's') this.lift = down;
-    if (!down || e.repeat) return;
+    if (!down || (e.repeat && !k.startsWith('arrow'))) return;
     if (k === 'a') this.angle = this.angle > 22 ? 0 : -45;
     if (k === 'd') this.angle = this.angle < -22 ? 0 : 45;
     if (k === 'f') this.mode = this.mode === 'perp' ? 'channel' : 'perp';
