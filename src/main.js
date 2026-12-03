@@ -1,0 +1,465 @@
+import * as THREE from 'three';
+import { SHEET, DT, DEFAULT_SETTINGS } from './physics.js';
+import { Game, SWEEPERS } from './game.js';
+import { SCENARIOS, sandboxScenario } from './scenarios.js';
+import { World } from './render/world.js';
+import { Input } from './input.js';
+import { Audio } from './audio.js';
+
+const $ = id => document.getElementById(id);
+const T = SHEET.teeY, R = SHEET.stoneR;
+
+// ---------- settings --------------------------------------------------------
+const UI_DEFAULTS = { showPred: false, voice: true, sound: true };
+let settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULTS, ...JSON.parse(localStorage.getItem('hh-settings') || '{}') };
+const saveSettings = () => localStorage.setItem('hh-settings', JSON.stringify(settings));
+
+const SETTINGS_UI = [
+  { head: 'Ice (Sim mode)' },
+  { k: 'drawTime', label: 'Ice speed — draw time', unit: 's', min: 18, max: 30, step: 0.5, note: 'Near hog line to rest on the tee, unswept. Bigger = faster ("keener") ice.' },
+  { k: 'curl', label: 'Curl on a draw', unit: 'm', min: 0.3, max: 2.2, step: 0.05, note: 'How far a normal 2.5-rotation draw finishes from its line.' },
+  { k: 'sweepStrength', label: 'Sweeping effect', unit: '×', min: 0.5, max: 1.5, step: 0.05, note: '1.0 ≈ both sweepers hard the whole way add ~3.3 m.' },
+  { k: 'directional', label: 'Directional (45°) effect', unit: '×', min: 0, max: 2, step: 0.05, note: '1.0 ≈ one sweeper at 45° the whole way moves it ~0.3 m.' },
+  { k: 'restitution', label: 'Stone-on-stone bounce', unit: '', min: 0.7, max: 0.95, step: 0.01, note: 'Fraction of energy kept in a hit.' },
+  { head: 'Teaching mode — NOT realistic' },
+  { k: 'teaching', label: 'Teaching mode', toggle: true, note: 'Exaggerates sweeping effects and allows slow motion. Off = pure sim.' },
+  { k: 'exaggerate', label: 'Exaggerate sweeping', unit: '×', min: 1, max: 4, step: 0.1, note: 'Only in teaching mode.' },
+  { k: 'slowmo', label: 'Time scale', unit: '×', min: 0.25, max: 1, step: 0.05, note: 'Only in teaching mode.' },
+  { head: 'Display & sound' },
+  { k: 'showPred', label: 'Show unswept path', toggle: true, note: 'Cyan dots: where the stone goes if nobody sweeps. Toggle in-game with P.' },
+  { k: 'voice', label: 'Spoken skip calls', toggle: true },
+  { k: 'sound', label: 'Sound effects', toggle: true },
+];
+
+// ---------- core objects ----------------------------------------------------
+const world = new World($('gl'));
+const input = new Input();
+const audio = new Audio();
+const game = new Game(settings);
+let scIndex = 0, currentSc = SCENARIOS[0];
+let camMode = 'auto';
+const CAMS = ['auto', 'chase', 'skip', 'top', 'broadcast'];
+let resolvedCam = 'chase';
+let paused = true;
+let ffwd = false;
+
+function applySettings() {
+  game.setSettings(settings);
+  audio.on = settings.sound; audio.voice = settings.voice;
+  world.chanMat.opacity = settings.teaching ? 0.85 : 0.4;
+  world.chanMat.color.set(settings.teaching ? 0x55e6ff : 0xd8f2ff);
+}
+
+function loadScenario(sc) {
+  currentSc = sc;
+  game.load(sc);
+  game.shownResults = false;
+  input.reset();
+  world.clearChannel();
+  $('scn-grp').textContent = sc.group + (settings.teaching ? ' · TEACHING MODE' : '');
+  $('scn-ttl').textContent = sc.title;
+  $('scn-lesson').textContent = sc.lesson;
+  world.target.position.set(sc.target.x, 0.004, -sc.target.y);
+  lastCallKey = null;
+  $('results').classList.add('hidden');
+  showPrompt();
+}
+
+function showPrompt() {
+  const p = $('prompt');
+  if (game.state === 'ready') p.innerHTML = game.mode === 'skip'
+    ? 'Press <b>SPACE</b> to throw<small>You are the skip — make calls with keys 1–6</small>'
+    : `Press <b>SPACE</b> to throw<small>You are ${game.player.name} (${game.player.label}). Tap <b>W</b> to sweep, follow the skip.</small>`;
+  else p.innerHTML = '';
+}
+
+// ---------- menu ------------------------------------------------------------
+function buildMenu() {
+  const d = $('drills'); d.innerHTML = '';
+  SCENARIOS.forEach((sc, i) => {
+    const b = document.createElement('button'); b.className = 'drill';
+    b.innerHTML = `<div class="g">${sc.group.toUpperCase()}</div><div class="t">${sc.title}</div><div class="l">${sc.lesson}</div>`;
+    b.onclick = () => { scIndex = i; startScenario(sc); };
+    d.appendChild(b);
+  });
+  const seg = (id, cb) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v);
+  });
+  seg('opt-mode', v => { game.mode = v; });
+  seg('opt-me', v => { game.setPlayer(v); });
+  const lab = () => {
+    $('lab-wv').textContent = (+$('lab-w').value).toFixed(1); $('lab-av').textContent = (+$('lab-a').value).toFixed(2);
+    $('lab-rv').textContent = (+$('lab-r').value).toFixed(1);
+  };
+  ['lab-w', 'lab-a', 'lab-r'].forEach(id => $(id).oninput = lab); lab();
+  $('lab-go').onclick = () => startScenario(sandboxScenario({
+    weight: +$('lab-w').value, aimX: +$('lab-a').value, rot: +$('lab-r').value, curlSign: +$('lab-c').value,
+  }));
+  $('btn-settings').onclick = openSettings;
+  $('btn-help').onclick = () => $('help').classList.remove('hidden');
+  $('help-close').onclick = () => $('help').classList.add('hidden');
+  $('res-retry').onclick = retry; $('res-next').onclick = next; $('res-menu').onclick = openMenu;
+}
+function startScenario(sc) {
+  $('menu').classList.add('hidden'); $('hud').classList.remove('hidden');
+  camMode = game.mode === 'skip' ? 'skip' : 'auto';
+  paused = false; loadScenario(sc);
+}
+function openMenu() { paused = true; $('menu').classList.remove('hidden'); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); }
+function retry() { if (!$('menu').classList.contains('hidden')) return; loadScenario(currentSc); }
+function next() {
+  if (currentSc.id === 'sandbox') return retry();
+  scIndex = (SCENARIOS.indexOf(currentSc) + 1) % SCENARIOS.length; loadScenario(SCENARIOS[scIndex]);
+}
+
+function openSettings() {
+  const body = $('set-body'); body.innerHTML = '';
+  for (const s of SETTINGS_UI) {
+    if (s.head) { const h = document.createElement('div'); h.className = 'head'; h.textContent = s.head; body.appendChild(h); continue; }
+    const l = document.createElement('label');
+    if (s.toggle) {
+      l.innerHTML = `<span><input type="checkbox" ${settings[s.k] ? 'checked' : ''}> ${s.label}</span><span class="note">${s.note || ''}</span>`;
+      l.querySelector('input').onchange = e => { settings[s.k] = e.target.checked; changed(); };
+    } else {
+      l.innerHTML = `<span>${s.label}: <b>${settings[s.k]}${s.unit}</b></span><input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${settings[s.k]}"><span class="note">${s.note || ''}</span>`;
+      const inp = l.querySelector('input'), b = l.querySelector('b');
+      inp.oninput = () => { settings[s.k] = +inp.value; b.textContent = settings[s.k] + s.unit; };
+      inp.onchange = changed;
+    }
+    body.appendChild(l);
+  }
+  $('settings').classList.remove('hidden');
+}
+function changed() { saveSettings(); applySettings(); if (game.sc && game.state !== 'running') loadScenario(currentSc); }
+$('set-close').onclick = () => { $('settings').classList.add('hidden'); changed(); };
+$('set-reset').onclick = () => { settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULTS }; changed(); openSettings(); };
+
+// ---------- keys -------------------------------------------------------------
+input.on(' ', () => {
+  audio.init();
+  if (paused) return;
+  if (game.state === 'ready') { game.start(); showPrompt(); }
+  else if (game.state === 'done') retry();
+});
+input.on('r', retry);
+input.on('n', () => { if (game.state === 'done') next(); });
+input.on('escape', () => {
+  if (!$('settings').classList.contains('hidden')) return $('settings').classList.add('hidden');
+  if (!$('help').classList.contains('hidden')) return $('help').classList.add('hidden');
+  if ($('menu').classList.contains('hidden')) openMenu(); else if (game.sc) { $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); paused = false; }
+});
+input.on('tab', () => { if (game.mode === 'sweep') { game.setPlayer(game.partner.id); showPrompt(); } });
+input.on('c', () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length]; });
+input.on('p', () => { settings.showPred = !settings.showPred; saveSettings(); });
+['OFF', 'HARD', 'CURL', 'STRAIGHT', 'CURL_HARD', 'STRAIGHT_HARD'].forEach((k, i) =>
+  input.on(String(i + 1), () => { if (game.mode === 'skip' && game.state === 'running') game.playerCall(k); }));
+window.addEventListener('keydown', e => { if (e.key === 'Shift') ffwd = true; });
+window.addEventListener('keyup', e => { if (e.key === 'Shift') ffwd = false; });
+
+// ---------- camera -----------------------------------------------------------
+const tmpP = new THREE.Vector3(), tmpL = new THREE.Vector3();
+function updateCamera(dt) {
+  const sh = game.sim?.shooter; if (!sh) return;
+  const x = sh.x, y = sh.y;
+  let mode = camMode;
+  // auto stays on the sweeper's side of the stone (so mouse left/right never flips mid-shot),
+  // rising up as the stone reaches the house
+  if (mode === 'auto') mode = 'chase';
+  resolvedCam = mode;
+  if (mode === 'chase') {
+    const up = camMode === 'auto' ? Math.min(1, Math.max(0, (y - (SHEET.hogFar - 6)) / 6)) : 0;
+    tmpP.set(x * 0.5, 2.7 + up * 1.6, -(y - 5.4 + up * 0.6)); tmpL.set(x, 0, -(y + 9 - up * 4.5));
+  }
+  else if (mode === 'skip') {
+    tmpP.set(game.shot.aimX * 0.3, 2.5, -(T + 3.4));
+    const ly = Math.max(y, T - 9); tmpL.set(x * 0.5, 0, -((ly + T) / 2 - 1));
+  } else if (mode === 'top') {
+    const cy = Math.min(T, Math.max(6, y + 2)); tmpP.set(0, 10.5, -(cy - 0.6)); tmpL.set(0, 0, -cy);
+  } else { tmpP.set(5.6, 4.2, -(y - 3)); tmpL.set(x, 0, -(y + 2.5)); }
+  const k = 1 - Math.exp(-dt * 4);
+  world.camPos.lerp(tmpP, k); world.camLook.lerp(tmpL, k);
+  world.camera.position.copy(world.camPos); world.camera.lookAt(world.camLook);
+  // keep the shadow camera on the action
+  world.sun.position.set(x + 3, 14, -(y) + 4); world.sun.target.position.set(x, 0, -y);
+}
+// +1 when screen-right is +x (thrower-facing), −1 from the skip's end
+const screenSign = () => (resolvedCam === 'skip' ? -1 : 1);
+
+// ---------- figures ----------------------------------------------------------
+const JACKETS = { L: 0xd1202f, R: 0xb01a28 };
+let simTimeVis = 0;
+function poseFigures(dt) {
+  const sh = game.sim.shooter;
+  const sx = sh.x, sy = sh.y;
+  const running = game.state === 'running' && sh.active && sh.moving && !sh.touched;
+  for (const s of game.sweepers) {
+    const f = world.ensureSweeper(s, JACKETS[s.id]);
+    const side = s.side; // +1 = +x side
+    const bodyX = sx + side * 0.6, bodyY = sy + (game.state === 'ready' ? 0.9 : 0.12);
+    const th = s.angle * Math.PI / 180;
+    let head, rot, along, across;
+    const p = s.pressure;
+    f.strokePh = (f.strokePh || 0) + dt * (2.2 + 2.8 * p) * Math.PI * 2 * (p > 0.05 ? 1 : 0);
+    const st = Math.sin(f.strokePh);
+    if (s.mode === 'channel') {
+      head = [sx + st * 0.06, sy + 0.42]; rot = Math.PI / 2; along = 0.16; across = 0.09;
+    } else {
+      // stroke axis (cos th, sin th) in sim coords; pad long axis is perpendicular to it
+      const ax = Math.cos(th), ay = Math.sin(th);
+      const bx = sx + side * 0.08, by = sy + 0.42;
+      const amp = 0.17 * Math.min(1, p * 1.5 + 0.2);
+      head = [bx + ax * amp * st, by + ay * amp * st]; rot = th + Math.PI / 2; along = 0.12; across = 0.22;
+      if (running && s.effort > 0.02) world.paintChannel(bx, by, along, across, -th, Math.min(0.5, s.effort * 0.22));
+    }
+    if (s.mode === 'channel' && running && s.effort > 0.02) world.paintChannel(sx, sy + 0.42, 0.2, 0.1, 0, Math.min(0.5, s.effort * 0.22));
+    if (p < 0.05 && game.state !== 'ready') { head = [sx + side * 0.35, sy + 0.55]; }
+    const dx = head[0] - bodyX, dz = -(head[1] - bodyY);
+    const yaw = Math.atan2(-dx, -dz);
+    const lean = 0.2 + 0.55 * p;
+    world.poseFigure(f, bodyX, bodyY, yaw, lean, head, rot, dt, running);
+    f.headGrp.position.y = p < 0.05 ? 0.05 : 0;
+    const mine = !s.ai && game.mode === 'sweep';
+    f.ring.material.opacity = mine ? 0.8 : 0;
+  }
+  // skip holds the broom at the aim point until the stone is past the far hog line
+  const k = world.skipFig;
+  const ax = game.shot.aimX;
+  const holding = game.state === 'ready' || sy < SHEET.hogFar - 2;
+  const bx = holding ? ax + 0.15 : Math.max(-1.9, Math.min(1.9, sx + 0.9)), by = holding ? T + 0.75 : Math.max(T - 1.5, Math.min(T + 2.2, sy + 1.6));
+  const hd = holding ? [ax, T] : [bx - 0.25, by - 0.35];
+  k.root.visible = k.handle.visible = k.headGrp.visible = resolvedCam !== 'skip';
+  k.arms.forEach(a => a.visible = k.root.visible);
+  world.poseFigure(k, bx, by, Math.atan2(-(hd[0] - bx), (hd[1] - by)), holding ? 0.45 : 0.25, hd, 0, dt, false);
+}
+
+// ---------- HUD ---------------------------------------------------------------
+let lastCallKey = null;
+const projV = new THREE.Vector3();
+function hud() {
+  const sh = game.sim.shooter;
+  const c = game.call;
+  if (c.key !== lastCallKey || game.callHistory.length !== hud.n) {
+    hud.n = game.callHistory.length;
+    if (game.state === 'running' && lastCallKey !== null && c.key !== lastCallKey) audio.say(c.text);
+    lastCallKey = c.key;
+    $('call-txt').className = 'c-' + c.key;
+    $('call-txt').textContent = game.state === 'ready' ? '' : c.text;
+    $('call-sub').textContent = game.state === 'ready' ? '' : c.sub;
+    $('call').classList.remove('pop'); void $('call').offsetWidth; $('call').classList.add('pop');
+  }
+  $('call-who').textContent = game.mode === 'skip' ? 'YOUR CALL' : 'SKIP';
+  if (game.state === 'ready') $('call-txt').textContent = '';
+
+  const me = game.player, partner = game.partner;
+  const role = s => {
+    const plan = c.plan || [];
+    if (!plan.find(p => p.id === s.id)) return ['OFF', ''];
+    if (c.primary === s.id) return ['PRIMARY', 'pri'];
+    return [c.key === 'HARD' ? 'SWEEP' : 'WEIGHT', 'sec'];
+  };
+  if (hud.shown !== game.mode) {
+    hud.shown = game.mode;
+    $('me').innerHTML = game.mode === 'sweep' ? meTemplate : `<div class="row"><span class="big">You are the skip</span></div>
+      <div style="font-size:13px;line-height:1.7" id="skipcalls"></div>`;
+  }
+  if (game.mode === 'sweep') {
+    $('me-name').textContent = `${me.name} · ${me.label}`;
+    const [rl, rc] = role(me); $('me-role').textContent = rl; $('me-role').className = 'tag ' + rc;
+    $('me-p').style.width = (me.pressure * 100).toFixed(0) + '%';
+    $('me-plbl').textContent = me.pressure > 0.9 ? 'CHEST OVER BROOM' : me.pressure > 0.6 ? 'HARD' : me.pressure > 0.25 ? 'FIRM' : me.pressure > 0.02 ? 'LIGHT' : '';
+    $('me-s').style.width = (me.stamina * 100).toFixed(0) + '%';
+    $('me-mode').textContent = me.mode === 'channel' ? 'Long-ways · channel' : `Across · ${Math.round(Math.abs(me.angle))}° ${me.angle * screenSign() > 3 ? '→' : me.angle * screenSign() < -3 ? '←' : ''}`;
+    const [pl] = role(partner); $('me-partner').textContent = `${partner.name}: ${pl}`;
+    const want = (c.plan || []).find(p => p.id === me.id);
+    const cue = $('me-cue');
+    if (game.state !== 'running') { cue.textContent = ''; }
+    else if (want) {
+      const ws = want.angle * screenSign();
+      const angOk = Math.abs(me.angle - want.angle) < 22 || me.mode === 'channel' && want.angle === 0;
+      const dirTxt = want.angle === 0 ? 'straight across (mouse centre)' : `45° ${ws > 0 ? '→ mouse RIGHT' : '← mouse LEFT'}`;
+      if (me.pressure > 0.45 && angOk) { cue.textContent = '✔ On the call — keep it up'; cue.className = 'ok'; }
+      else { cue.textContent = 'Sweep! ' + [me.pressure > 0.45 ? '' : 'Tap W faster', angOk ? '' : dirTxt].filter(Boolean).join(' · '); cue.className = 'bad'; }
+    } else { cue.textContent = me.pressure > 0.2 ? 'Off the broom! (hold S)' : '✔ Off — watching'; cue.className = me.pressure > 0.2 ? 'bad' : 'ok'; }
+    drawDial(me, want);
+  } else {
+    const html = game.options().map((o, i) => `<div style="${o.key === c.key && game.state === 'running' ? 'color:#33ff99' : ''}"><b class="key">${i + 1}</b> ${o.text} <span style="opacity:.6">— ${o.sub}</span></div>`).join('');
+    if ($('skipcalls').innerHTML !== html) $('skipcalls').innerHTML = html;
+  }
+  const v = sh ? Math.hypot(sh.vx, sh.vy) : 0;
+  $('st-v').textContent = v.toFixed(2);
+  $('st-hog').textContent = game.sim.hogTime != null ? game.sim.hogTime.toFixed(2) + ' s' : game.state === 'running' && sh.y > 0 ? (game.sim.t).toFixed(1) + ' s…' : '—';
+  $('st-d').textContent = sh && sh.active ? Math.hypot(sh.x - game.sc.target.x, sh.y - game.sc.target.y).toFixed(2) + ' m' : '—';
+  $('st-cam').textContent = camMode === 'auto' ? `auto (${resolvedCam})` : camMode;
+  $('keys').innerHTML = game.mode === 'sweep'
+    ? '<b>W</b> tap = weight · <b>S</b> lift · <b>mouse</b> angle · <b>A</b>/<b>D</b> ±45° · <b>F</b> broom long-ways<br><b>Tab</b> switch sweeper · <b>C</b> camera · <b>P</b> path · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu'
+    : '<b>1–6</b> calls · <b>C</b> camera · <b>P</b> path · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu';
+  // name tags over sweepers
+  const names = $('names'); let html = '';
+  for (const s of game.sweepers) {
+    const f = world.sweeperFigs[s.id]; if (!f) continue;
+    projV.set(0, 1.45, 0); f.root.localToWorld(projV); projV.project(world.camera);
+    if (projV.z > 1) continue;
+    const x = (projV.x + 1) / 2 * innerWidth, y = (1 - projV.y) / 2 * innerHeight;
+    const [rl] = role(s);
+    html += `<div class="${!s.ai && game.mode === 'sweep' ? 'me' : ''}" style="left:${x}px;top:${y}px">${s.name}${game.state === 'running' && rl !== 'OFF' ? ' · ' + rl : ''}</div>`;
+  }
+  names.innerHTML = html;
+  drawMini();
+}
+const meTemplate = $('me').innerHTML;
+
+function drawDial(me, want) {
+  const cv = $('me-dial'); if (!cv) return; const g = cv.getContext('2d');
+  g.clearRect(0, 0, 150, 90);
+  const cx = 75, cy = 80, r = 62;
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, r, Math.PI, 0); g.stroke();
+  for (const a of [-45, 0, 45]) {
+    const t = (a - 90) * Math.PI / 180; g.beginPath(); g.moveTo(cx + Math.cos(t) * (r - 8), cy + Math.sin(t) * (r - 8)); g.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); g.stroke();
+  }
+  if (want) {
+    const wa = want.angle * screenSign(); const t = (wa - 90) * Math.PI / 180;
+    g.strokeStyle = 'rgba(51,255,153,.45)'; g.lineWidth = 12; g.beginPath(); g.arc(cx, cy, r - 4, t - 0.2, t + 0.2); g.stroke();
+  }
+  // broom pad + stroke arrow
+  const a = me.angle * screenSign(); const t = (a - 90) * Math.PI / 180;
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t) * (r - 12), cy + Math.sin(t) * (r - 12)); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '10px system-ui'; g.textAlign = 'center';
+  g.fillText('push ←', 22, 88); g.fillText('→ push', 128, 88); g.fillText('across', cx, 12);
+}
+
+function drawMini() {
+  const cv = $('mini-c'), g = cv.getContext('2d');
+  const top = SHEET.backY + 0.7, bot = SHEET.hogFar - 1.2, Wd = cv.width, Hd = cv.height;
+  const s = Math.min(Wd / SHEET.width, Hd / (top - bot));
+  const X = x => Wd / 2 + x * s, Y = y => (top - y) * s;
+  g.fillStyle = '#dfe9f3'; g.fillRect(0, 0, Wd, Hd);
+  const rc = ['#1f4fb8', '#f4f7fa', '#c8202f', '#f4f7fa'];
+  SHEET.rings.forEach((rr, i) => { g.fillStyle = rc[i]; g.beginPath(); g.arc(X(0), Y(T), rr * s, 0, 7); g.fill(); });
+  g.strokeStyle = '#1b2a4a'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), Hd); g.moveTo(0, Y(T)); g.lineTo(Wd, Y(T)); g.moveTo(0, Y(SHEET.backY)); g.lineTo(Wd, Y(SHEET.backY)); g.stroke();
+  g.strokeStyle = '#c8202f'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(Wd, Y(SHEET.hogFar)); g.stroke();
+  const dots = (arr, col, rad) => { g.fillStyle = col; for (const [x, y] of arr || []) if (y > bot - 1) { g.beginPath(); g.arc(X(x), Y(y), rad, 0, 7); g.fill(); } };
+  if (settings.showPred || settings.teaching) dots(game.unswept.path, 'rgba(0,170,220,.7)', 1.5);
+  dots(game.ghost, 'rgba(110,120,140,.6)', 1.8);
+  dots(game.trail, '#c8202f', 2);
+  const tg = game.sc.target;
+  g.strokeStyle = '#11b864'; g.lineWidth = 2; g.beginPath(); g.arc(X(tg.x), Y(tg.y), 0.18 * s, 0, 7); g.stroke();
+  for (const st of game.sim.stones) if (st.active) {
+    g.fillStyle = '#666'; g.beginPath(); g.arc(X(st.x), Y(st.y), R * s, 0, 7); g.fill();
+    g.fillStyle = st.team === 'red' ? '#d1202f' : '#f2c81c'; g.beginPath(); g.arc(X(st.x), Y(st.y), R * s * 0.6, 0, 7); g.fill();
+  }
+  // skip's broom
+  g.fillStyle = '#123a7a'; g.fillRect(X(game.shot.aimX) - 4, Y(T) - 2, 8, 4);
+}
+
+// ---------- results -----------------------------------------------------------
+function showResults() {
+  const r = game.result, sc = game.sc; const sh = game.sim.shooter;
+  const cs = game.shot.curlSign;
+  const lines = [];
+  let head;
+  const why = { boards: 'hit the boards', back: 'went through the back', hog: 'didn\'t reach the hog line (hogged)' };
+  const aimed = sc.aimAt ? game.sim.stones.find(s => s.id === sc.aimAt) : null;
+  if (sc.kind === 'hit') {
+    const tgt = game.sim.stones.find(s => !s.shooter);
+    head = tgt && !tgt.active ? 'Takeout made' : 'Missed the takeout';
+    if (r.out.length) lines.push(`Stones removed: ${r.out.map(o => o.id === 'shooter' ? 'your shooter' : 'yellow').join(', ')}.`);
+  } else if (aimed) {
+    const d = aimed.active ? Math.hypot(aimed.x - sc.target.x, aimed.y - sc.target.y) : null;
+    head = d == null ? 'Knocked it out of play' : d < 0.3 ? 'Nailed it' : `${(d * 100).toFixed(0)} cm from the target`;
+    lines.push(`The ${aimed.team} stone finished ${d == null ? 'out of play' : (d * 100).toFixed(0) + ' cm from the green target'}.`);
+  } else if (r.shooterOut) {
+    head = `Out — ${why[r.shooterOut]}`;
+  } else {
+    head = r.dist < 0.15 ? 'Right on it' : `${(r.dist * 100).toFixed(0)} cm from the target`;
+    const ud = Math.hypot(r.unswept.x - sc.target.x, r.unswept.y - sc.target.y);
+    lines.push(`Unswept, this throw finishes <b>${(ud * 100).toFixed(0)} cm</b> away. You finished <b>${(r.dist * 100).toFixed(0)} cm</b> away.`);
+  }
+  if (sc.id === 'freeze') {
+    const y1 = game.sim.stones.find(s => s.id === 'y1');
+    if (sh.active && y1.active) { const gap = Math.hypot(sh.x - y1.x, sh.y - y1.y) - 2 * R; lines.push(gap < 0.01 ? '<b>Frozen — touching!</b>' : `Gap to the yellow: <b>${(gap * 100).toFixed(0)} cm</b>.`); }
+  }
+  if (r.rest && !r.shooterOut && !r.touched) {
+    const toward = r.gainX * cs > 0;
+    lines.push(`Your crew's sweeping moved it <b>${r.gainY >= 0 ? '+' : ''}${r.gainY.toFixed(2)} m</b> down the ice and <b>${Math.abs(r.gainX).toFixed(2)} m ${toward ? 'toward' : 'away from'} the curl</b>.`);
+  }
+  if (r.hogTime) lines.push(`Hog-to-hog: <b>${r.hogTime.toFixed(2)} s</b>.`);
+  if (r.compliance != null && game.mode === 'sweep') lines.push(`You were on the skip's call <b>${Math.round(r.compliance * 100)}%</b> of the time.`);
+  if (settings.teaching) lines.push('<i>Teaching mode was on — effects were exaggerated.</i>');
+  $('res-h').textContent = head;
+  $('res-body').innerHTML = lines.map(l => `<div>${l}</div>`).join('');
+  drawTimeline();
+  document.querySelector('#results .legend').innerHTML = `<span class="sw you"></span>${game.player.name}${game.mode === 'sweep' ? ' (you)' : ''} <span class="sw prt"></span>${game.partner.name} <span class="sw cl"></span>skip calling for ${game.player.name}`;
+  $('results').classList.remove('hidden');
+}
+
+function drawTimeline() {
+  const cv = $('res-tl'), g = cv.getContext('2d'); const W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const tl = game.timeline; if (!tl.length) return;
+  const tMax = tl[tl.length - 1].t || 1;
+  const X = t => 30 + (t / tMax) * (W - 40), Y = p => H - 22 - p * (H - 40);
+  const me = game.player.id;
+  // shaded where the skip wanted *you* sweeping
+  for (let i = 1; i < tl.length; i++) {
+    const plan = game.options().find(o => o.key === tl[i].call)?.plan || [];
+    if (plan.find(p => p.id === me)) { g.fillStyle = 'rgba(255,210,63,.25)'; g.fillRect(X(tl[i - 1].t), 10, X(tl[i].t) - X(tl[i - 1].t) + 1, H - 32); }
+  }
+  // hog line marker
+  const hogPt = tl.find(p => p.y >= SHEET.hogFar);
+  if (hogPt) { g.strokeStyle = '#c8202f'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(hogPt.t), 8); g.lineTo(X(hogPt.t), H - 20); g.stroke(); g.setLineDash([]); g.fillStyle = '#ff8a95'; g.font = '11px system-ui'; g.fillText('far hog', X(hogPt.t) + 4, 20); }
+  const line = (key, col) => { g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); tl.forEach((p, i) => (i ? g.lineTo : g.moveTo).call(g, X(p.t), Y(p[key]))); g.stroke(); };
+  line('other', '#8aa0c8'); line('p', '#33ff99');
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '11px system-ui';
+  g.fillText('weight', 2, 16); g.fillText(`${tMax.toFixed(0)} s`, W - 30, H - 6); g.fillText('0', 26, H - 6);
+}
+
+// ---------- main loop -------------------------------------------------------------
+let acc = 0, last = performance.now(), fadeAcc = 0, prevEvents = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  input.update(dt);
+  if (!paused && game.sim) {
+    let scale = settings.teaching ? settings.slowmo : 1;
+    if (ffwd) scale *= 4;
+    acc += dt * scale;
+    const sign = screenSign();
+    const pin = { pressure: input.pressure, angle: input.angle * sign, mode: input.mode };
+    let n = 0;
+    while (acc >= DT && n < 2400) { game.update(pin); acc -= DT; n++; }
+    if (game.state !== 'running') acc = 0;
+    // hit sounds
+    const ev = game.sim.events;
+    for (let i = prevEvents; i < ev.length; i++) if (ev[i].type === 'hit') audio.hit(0.8);
+    prevEvents = ev.length;
+    if (game.state === 'done' && $('results').classList.contains('hidden') && !game.shownResults) { game.shownResults = true; setTimeout(showResults, 700); }
+    if (game.state === 'ready') prevEvents = 0;
+    // channel slowly refreezes
+    fadeAcc += dt; if (fadeAcc > 0.1) { world.fadeChannel(0.012); fadeAcc = 0; }
+    world.syncStones(game.sim.stones);
+    poseFigures(dt * scale || dt);
+    updateCamera(dt);
+    world.setPoints(world.trailPts, game.trail);
+    world.setPoints(world.ghostPts, game.ghost);
+    world.setPoints(world.predPts, settings.showPred || settings.teaching ? game.unswept.path : null);
+    const sh = game.sim.shooter;
+    audio.update(sh && sh.active ? Math.hypot(sh.vx, sh.vy) : 0, game.state === 'running' ? game.sweepers : [], now / 1000);
+    hud();
+  }
+  world.render();
+  requestAnimationFrame(frame);
+}
+
+function resize() { world.resize(innerWidth, innerHeight); }
+window.addEventListener('resize', resize);
+resize();
+applySettings();
+buildMenu();
+loadScenario(SCENARIOS[0]);
+paused = true;
+// render a pretty backdrop behind the menu
+world.syncStones(game.sim.stones); poseFigures(0.016); world.camPos.set(3.5, 2.2, -(T - 7)); world.camLook.set(0, 0, -T);
+world.camera.position.copy(world.camPos); world.camera.lookAt(world.camLook);
+requestAnimationFrame(frame);
+window.__game = game; // debug handle

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hurry Hard — Sweeping Simulator</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="scn" class="panel">
+      <div class="grp" id="scn-grp"></div>
+      <div class="ttl" id="scn-ttl"></div>
+      <div class="lesson" id="scn-lesson"></div>
+    </div>
+    <div id="call"><div id="call-who">SKIP</div><div id="call-txt"></div><div id="call-sub"></div></div>
+    <div id="mini" class="panel"><canvas id="mini-c" width="200" height="300"></canvas></div>
+    <div id="me" class="panel">
+      <div class="row"><span id="me-name" class="big"></span><span id="me-role" class="tag"></span></div>
+      <div class="lbl">WEIGHT ON BROOM <span id="me-plbl"></span></div>
+      <div class="bar"><div id="me-p"></div><i style="left:66%"></i></div>
+      <div class="lbl">STAMINA</div>
+      <div class="bar thin"><div id="me-s"></div></div>
+      <div class="row2">
+        <canvas id="me-dial" width="150" height="90"></canvas>
+        <div>
+          <div class="lbl">BROOM</div><div id="me-mode"></div>
+          <div class="lbl" style="margin-top:6px">PARTNER</div><div id="me-partner"></div>
+        </div>
+      </div>
+      <div id="me-cue"></div>
+    </div>
+    <div id="stats" class="panel">
+      <div><span class="lbl">SPEED</span> <b id="st-v">0.00</b> m/s</div>
+      <div><span class="lbl">HOG→HOG</span> <b id="st-hog">—</b></div>
+      <div><span class="lbl">TO TARGET</span> <b id="st-d">—</b></div>
+      <div><span class="lbl">CAMERA</span> <b id="st-cam"></b></div>
+    </div>
+    <div id="keys" class="panel"></div>
+    <div id="prompt"></div>
+    <div id="names"></div>
+  </div>
+
+  <div id="results" class="modal hidden"><div class="card">
+    <h2 id="res-h"></h2>
+    <div id="res-body"></div>
+    <canvas id="res-tl" width="640" height="150"></canvas>
+    <div class="legend"><span class="sw you"></span>you <span class="sw prt"></span>partner <span class="sw cl"></span>skip calling for you</div>
+    <div class="btns"><button id="res-retry">↻ Same throw (R)</button><button id="res-next">Next drill (N)</button><button id="res-menu">Menu (Esc)</button></div>
+  </div></div>
+
+  <div id="menu" class="modal"><div class="card wide">
+    <div class="logo">HURRY <span>HARD</span></div>
+    <div class="sub">a curling sweeping simulator — every drill is the same throw, every time. Only your sweeping changes.</div>
+    <div class="opts">
+      <div><div class="lbl">MODE</div>
+        <div class="seg" id="opt-mode"><button data-v="sweep" class="on">Sweep drills</button><button data-v="skip">Skip drills</button></div></div>
+      <div><div class="lbl">YOU SWEEP AS</div>
+        <div class="seg" id="opt-me"><button data-v="L" class="on">Kai · skip's left</button><button data-v="R">Rowan · skip's right</button></div></div>
+      <div><button id="btn-settings">⚙ Ice &amp; settings</button> <button id="btn-help">? How to sweep</button></div>
+    </div>
+    <div id="drills"></div>
+    <details id="lab"><summary>Throw Lab — build your own throw</summary>
+      <div class="labgrid">
+        <label>Weight (m past tee) <input type="range" id="lab-w" min="-6" max="6" step="0.1" value="0"><b id="lab-wv"></b></label>
+        <label>Broom (m from centre) <input type="range" id="lab-a" min="-1.8" max="1.8" step="0.05" value="0.6"><b id="lab-av"></b></label>
+        <label>Rotations <input type="range" id="lab-r" min="0.5" max="6" step="0.1" value="2.5"><b id="lab-rv"></b></label>
+        <label>Turn <select id="lab-c"><option value="1">Clockwise (curls right)</option><option value="-1">Counter-clockwise (curls left)</option></select></label>
+        <button id="lab-go">Throw it</button>
+      </div>
+    </details>
+  </div></div>
+
+  <div id="settings" class="modal hidden"><div class="card">
+    <h2>Ice &amp; settings</h2>
+    <div class="set" id="set-body"></div>
+    <div class="btns"><button id="set-reset">Defaults</button><button id="set-close">Done</button></div>
+  </div></div>
+
+  <div id="help" class="modal hidden"><div class="card wide help">
+    <h2>How to sweep</h2>
+    <div class="cols">
+    <div>
+      <h3>Your body</h3>
+      <p><b>Tap W</b> to lean your weight onto the broom. The faster you tap, the more weight — about <b>6 taps a second</b> gets your chest right over the broom head. That's when the ice really melts into a thin water channel.</p>
+      <p><b>Hold S</b> to come off the broom instantly ("Off!", "Whoa!").</p>
+      <p>Hard sweeping drains <b>stamina</b>. Tired sweepers melt less ice — save it for when the skip calls.</p>
+      <h3>Your broom</h3>
+      <p><b>Mouse left/right</b> sets the stroke direction. Centre = straight across the path. Move toward the side you want the stone to go; the magnets at <b>±45°</b> are the directional sweet spot. <b>A / D</b> snap between −45°, 0 and +45°.</p>
+      <p><b>F</b> turns the broom head long-ways — parallel to the path — for a centre <b>channel</b>: speed without pushing the line.</p>
+    </div>
+    <div>
+      <h3>The calls</h3>
+      <p><b>"CURL!" + a name</b> — that sweeper is primary. They sweep at 45° <i>toward</i> the curl so it curls earlier.</p>
+      <p><b>"STRAIGHT!" + a name</b> — the other sweeper sweeps at 45° <i>away</i> from the curl to hold it out.</p>
+      <p><b>"HURRY HARD!"</b> — both go: straighter and further.</p>
+      <p><b>"OFF!"</b> — nobody sweeps.</p>
+      <p>Kai stands on the skip's left and pushes the stone toward the skip's right; Rowan the opposite.</p>
+      <h3>Other keys</h3>
+      <p><b>Space</b> throw · <b>Tab</b> switch sweeper · <b>C</b> camera · <b>P</b> unswept path · <b>R</b> retry · <b>Shift</b> fast-forward · <b>Esc</b> menu<br>Skip drills: <b>1–6</b> make calls.</p>
+    </div></div>
+    <div class="btns"><button id="help-close">Got it</button></div>
+  </div></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

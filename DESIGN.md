@@ -1,0 +1,76 @@
+# Sweeper (working title) — Design Doc
+
+_Last updated: 2026-12-02 — Stages 0–5 + settings/teaching built (v0.1)_
+
+A training simulator for **curling sweeping**. It's not a scored game: you practise by repeating fixed throws until you can sweep them where they need to go. Built with Three.js in the browser.
+
+## Pillars
+1. **Sim-accurate physics is the product.** Nothing is exaggerated in normal play. Every number is calibrated against real-world benchmarks and kept in one tunable config.
+2. **Deterministic throws.** Each scenario's throw is identical on every attempt, so the only variable is *your sweeping*. That's how the game teaches what sweeping does.
+3. **Teaching mode is separate.** Exaggerated effects, slow motion and overlays live only in Teaching mode, never in Sim mode.
+4. **No score.** Feedback comes from what happened (where it stopped, the ghost comparison, a sweep timeline), not from points.
+
+## Modes
+- **Sweep drills:** an AI skip calls ("Hurry!", "Hard!", "Off!", "Whoa!", "Clean!"). You sweep, and an AI partner sweeper follows the same calls.
+- **Skip drills:** you call line and weight, and the AI sweepers follow your calls. Teaches reading the stone from the house.
+- **Teaching mode** (toggle, works in both): exaggeration slider, slow motion, heat/friction overlay, predicted path, unswept ghost.
+
+## Controls (sweeping)
+- **W (tap):** weight on the broom. Taps per second = how hard you lean on the handle; ~6/s = chest over the broom head (full pressure).
+- **S (hold):** come off the broom.
+- **Mouse left/right:** stroke direction. Centre = straight across the path; magnets at ±45°, the directional sweet spot. **A / D** snap to −45° / 0 / +45°.
+- **F:** broom head long-ways (parallel to the path) = centre "channel" sweep: speed without pushing the line.
+- **Tab:** switch between the two sweepers. Kai stands on the skip's left and pushes toward the skip's right; Rowan the opposite.
+- Normally one sweeper is **primary** (named by the skip). Both sweep only when the stone needs to go straight and further.
+- Fatigue: hard sweeping drains stamina, which lowers effectiveness.
+
+## Skip calls
+OFF · HURRY HARD (both) · "<name>! CURL!" (primary sweeps 45° toward the curl) · "<name>! STRAIGHT!" (primary sweeps 45° away from the curl) · CURL/STRAIGHT — HARD (primary directional + the other for weight).
+
+## Physics model (custom, no generic engine)
+- **Fixed timestep (e.g. 240 Hz), seeded, deterministic.** Required for identical replays and ghosts.
+- **Stone:** about 19 kg, running band of about 12–13 cm, and spin (rotation rate and direction).
+- **Ice friction:** a low base friction coefficient that varies slightly with speed. Calibrated to standard measures: hog-to-hog split time and hog-to-tee draw time.
+- **Curl:** modelled on *how* real stones behave, not on any theory of why they curl. It's an empirical model fitted to observed behaviour:
+  - lateral drift grows as the stone slows (most of the curl happens late);
+  - total curl depends only weakly on rotation rate in the normal 2–4 rotation range, and very fast spin curls less;
+  - a typical draw curls roughly 1–1.5 m (to verify).
+- **Sweeping:** brushing adds heat to a strip of ice just ahead of the stone. Heat ∝ pressure × stroke rate × proximity, and it decays over a few seconds. Warmer ice has lower friction, so the stone goes further **and** curls less. A draw can gain roughly 2–4 m (to verify).
+  - **Directional sweeping:** at 45° with the head perpendicular to the stroke, heavy pressure melts a channel that pushes the stone toward the stroke direction (~0.3 m over a full draw for one sweeper by default). A long-ways head in the centre adds speed without pushing the line.
+  - **Spin:** more rotation runs straighter for longer, but still curls as it slows.
+- **Collisions:** stone-to-stone impacts that are nearly elastic, with a tunable restitution value and a small transfer of spin. These cover takeouts, raises, tap-backs and freezes.
+- **Ice:** one consistent championship sheet. It never varies between scenarios, but it can be tuned on the Settings page (draw time, curl, sweep effect, directional effect, bounce).
+- Every "to verify" number gets researched and checked against sources in Stage 1 before we tune.
+
+## Scenario system
+Each scenario is a JSON file containing: stones already on the sheet, the throw (release speed, line, spin), the ice profile, the target, and the AI skip's call logic.
+
+Starter library:
+- **Weight:** light (sweep hard and early), heavy (stay off), right weight (judge it).
+- **Curl:** over-curling (sweep late to hold it straight), under-curling (stay off and let it fall).
+- **Guards:** come around a guard (sweep to keep it from over-curling into the guard).
+- **Contact:** freeze (stop touching a stone), tap-back, nose hit / takeout, raise.
+
+Feedback after each attempt: ghost replay of your previous attempt and of the unswept stone, a sweep timeline (when and how hard you swept), and where it stopped compared with the target.
+
+## Visuals
+Realistic sheet: pebbled, reflective ice, painted house rings, granite stones, arena lighting. Curlers are simple and stylized at first. Cameras: a chase cam behind the stone, an overhead house cam, and a sweeper view.
+
+## Build stages (small, each one playable)
+0. **Scaffold:** Vite + Three.js, a regulation-size sheet, cameras.
+1. **Physics core:** headless deterministic simulation, Node tests calibrated against researched benchmarks, debug top-down view.
+2. **Sweeping:** mouse and key controls, heat field, a visible brush, fatigue.
+3. **Scenarios:** JSON loader, the first 5 drills, reset, ghost replays, sweep timeline.
+4. **AI skip and partner:** calls (text, then audio), and an AI sweeper that follows calls.
+5. **Skip drills:** you call, the AI sweepers respond.
+6. **Visual pass:** ice shader, reflections, lighting, curler models.
+7. **Teaching mode:** exaggeration, slow motion, overlays.
+8. **More scenarios.**
+
+## Reference: ProStoneCurling (what it does and our angle)
+- It's a portrait mobile game made in Godot. Sweeping is three tap buttons (Sweep Outside / Center / Inside), and each one bends or extends the path by a fixed amount. Modes are Famous, Training, Takeout and Chaos.
+- Ideas worth adopting (our own art, not copied): a dotted trail showing the stone's path, a mini-map of the house in the corner, and a clean top-down view of the house.
+- **Where we differ:** our sweeping is continuous and physical rather than discrete taps. Pressure, stroke rate, brush placement, timing and fatigue all matter, sweepers follow calls, and the size of each effect is realistic. Directional (side) sweeping has only a small effect under modern brush rules, so we won't show the big bends their arrows suggest.
+
+## Open questions
+- Name (candidates: Hurry Hard, Pebble, Brushwork).
