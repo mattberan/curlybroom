@@ -47,7 +47,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; col
 #keys { right: 220px; bottom: 14px; font-size: 12px; opacity: .85; line-height: 1.5; }
 #keys b { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 4px; background: rgba(255,255,255,.15); text-align: center; }
 
-#prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font-size: 22px; font-weight: 900;
+#prompt:not(:empty) { background: rgba(8,16,40,.78); padding: 10px 22px; border-radius: 14px; }
+#prompt { position: fixed; left: 50%; top: 62%; transform: translateX(-50%); font-size: 22px; font-weight: 900;
   text-shadow: 0 2px 10px rgba(0,0,0,.6); pointer-events: none; text-align: center; }
 #prompt small { display: block; font-size: 14px; opacity: .8; font-weight: 600; }
 #names div { position: fixed; transform: translate(-50%, -100%); font-size: 12px; font-weight: 900; pointer-events: none;
