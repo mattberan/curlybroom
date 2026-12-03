@@ -1,6 +1,6 @@
 # Sweeper (working title) — Design Doc
 
-_Last updated: 2026-12-02 — Stages 0–5 + settings/teaching built (v0.1)_
+_Last updated: 2026-12-03 — v0.3: weight-spot calling, Traffic drills, random Busy End_
 
 A training simulator for **curling sweeping**. It's not a scored game: you practise by repeating fixed throws until you can sweep them where they need to go. Built with Three.js in the browser.
 
@@ -42,6 +42,9 @@ OFF · HURRY HARD (both) · "<name>! CURL!" (primary sweeps 45° toward the curl
 - **Ice:** one consistent championship sheet. It never varies between scenarios, but it can be tuned on the Settings page (draw time, curl, sweep effect, directional effect, bounce).
 - Every "to verify" number gets researched and checked against sources in Stage 1 before we tune.
 
+## Call the shot (skip mode)
+The skip sets the line with the broom (← →) and shows weight by moving a glowing band up and down the sheet to the spot where the stone should stop (↑ ↓). Past the back line, the band steps through the takeout weights: hack, control, normal and peel. The AI thrower delivers the call with human error. P shows the path a perfect delivery of the call would take.
+
 ## Scenario system
 Each scenario is a JSON file containing: stones already on the sheet, the throw (release speed, line, spin), the ice profile, the target, and the AI skip's call logic.
 
@@ -50,6 +53,8 @@ Starter library:
 - **Curl:** over-curling (sweep late to hold it straight), under-curling (stay off and let it fall).
 - **Guards:** come around a guard (sweep to keep it from over-curling into the guard).
 - **Contact:** freeze (stop touching a stone), tap-back, nose hit / takeout, raise.
+- **Traffic:** a port, a double guard, a crowded house, and drawing behind cover.
+- **Random Busy End:** a seeded random layout of 4–9 stones plus an open spot. Every layout is checked so a perfect throw makes it cleanly and the AI crew can sweep the preset short throw into the green.
 
 Feedback after each attempt: ghost replay of your previous attempt and of the unswept stone, a sweep timeline (when and how hard you swept), and where it stopped compared with the target.
 

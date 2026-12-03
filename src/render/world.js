@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SHEET } from '../physics.js';
-import { Figure } from './figure.js';
+import { Figure } from './simplefigure.js';
 import { iceTexture, graniteTexture, dotTexture, bannerTexture, SHEET_LEN } from './textures.js';
 
 // sim (x, y) -> world (x, 0, -y)
@@ -121,6 +121,22 @@ export class World {
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.004;
     am.add(stick, padm, glow); am.visible = false; scene.add(am);
 
+    // the called weight: a glowing band across the sheet where the stone should stop, the
+    // skip's broom tapping that spot, and a label
+    const wm = this.weightMarker = new THREE.Group();
+    this.wBandMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.55, depthWrite: false });
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(SHEET.width - 0.1, 0.07), this.wBandMat);
+    band.rotation.x = -Math.PI / 2; band.position.y = 0.005; band.renderOrder = 5;
+    const zone = new THREE.Mesh(new THREE.PlaneGeometry(SHEET.width - 0.1, 0.5), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.12, depthWrite: false }));
+    zone.rotation.x = -Math.PI / 2; zone.position.y = 0.004; zone.renderOrder = 5; this.wZone = zone;
+    this.wTap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.09), new THREE.MeshStandardMaterial({ color: 0x1d3f8f, emissive: 0x0a2a88, emissiveIntensity: 0.6 }));
+    this.wTap.position.y = 0.02;
+    this.wCanvas = document.createElement('canvas'); this.wCanvas.width = 640; this.wCanvas.height = 160;
+    this.wTex = new THREE.CanvasTexture(this.wCanvas); this.wTex.colorSpace = THREE.SRGBColorSpace;
+    this.wLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.wTex, depthTest: false, transparent: true }));
+    this.wLabel.scale.set(1.8, 0.45, 1); this.wLabel.renderOrder = 9;
+    wm.add(band, zone, this.wTap, this.wLabel); wm.visible = false; scene.add(wm);
+
     const mkPts = (color, size, opacity) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 2000), 3));
       g.setDrawRange(0, 0);
@@ -130,6 +146,23 @@ export class World {
     this.trailPts = mkPts(0xd1202f, 0.09, 0.95);
     this.ghostPts = mkPts(0x9aa3b5, 0.08, 0.8);
     this.predPts = mkPts(0x40e0ff, 0.06, 0.7);
+  }
+
+  // y: sim y of the band; tapX: where the skip's broom taps; label/sub: text; hot: takeout weight
+  setWeightMarker(y, tapX, label, sub, hot) {
+    this.weightMarker.position.set(0, 0, -y);
+    this.wTap.position.x = tapX;
+    this.wZone.visible = !hot;
+    this.wBandMat.color.set(hot ? 0xff7a2f : 0xffd23f);
+    this.wLabel.position.set(tapX > 0 ? -1.45 : 1.45, 0.3, 0);  // off to the side, away from the broom
+    const key = label + sub + hot;
+    if (this.wKey === key) return; this.wKey = key;
+    const g = this.wCanvas.getContext('2d'); g.clearRect(0, 0, 640, 160);
+    g.fillStyle = 'rgba(8,16,40,.82)'; g.beginPath(); g.roundRect(8, 8, 624, 144, 30); g.fill();
+    g.textAlign = 'center'; g.fillStyle = hot ? '#ff9a4f' : '#ffd23f';
+    g.font = '900 58px ui-rounded, system-ui, sans-serif'; g.fillText(label.toUpperCase(), 320, 78, 600);
+    g.fillStyle = '#eaf2ff'; g.font = '700 34px ui-rounded, system-ui, sans-serif'; g.fillText(sub, 320, 128, 600);
+    this.wTex.needsUpdate = true;
   }
 
   setPoints(pts, arr) {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SHEET, DT, DEFAULT_SETTINGS } from './physics.js';
-import { Game, SWEEPERS, WEIGHTS, TARGET_R } from './game.js';
-import { SCENARIOS, sandboxScenario } from './scenarios.js';
+import { Game, SWEEPERS, TARGET_R, weightName, stepWeight, BACK_M } from './game.js';
+import { SCENARIOS, sandboxScenario, randomEnd } from './scenarios.js';
 import { World } from './render/world.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -69,10 +69,10 @@ function showPrompt() {
   const p = $('prompt');
   p.classList.toggle('top', game.state === 'aim');
   if (game.state === 'aim') {
-    const c = game.callAim; const side = c.x * screenSign();
-    p.innerHTML = `Call the shot — <b>${WEIGHTS[c.w].n}</b>, <b>${c.curlSign > 0 ? 'clockwise' : 'counter-clockwise'}</b>
+    const c = game.callAim; const side = c.x * screenSign(); const wn = weightName(c.m);
+    p.innerHTML = `Call the shot — <b>${wn.n}</b> weight, <b>${c.curlSign > 0 ? 'clockwise' : 'counter-clockwise'}</b>
       <small>Broom ${Math.abs(c.x * 100).toFixed(0)} cm ${Math.abs(c.x) < 0.01 ? 'on the centre line' : side > 0 ? 'right of centre' : 'left of centre'} (your view) · curls to your ${c.curlSign * screenSign() > 0 ? 'right' : 'left'}<br>
-      ← → broom · ↑ ↓ weight · Q turn · SPACE throw</small>`;
+      ← → broom (line) · ↑ ↓ weight spot · Q turn · P perfect-throw path · SPACE throw</small>`;
   } else if (game.state === 'ready') p.innerHTML = game.mode === 'skip'
     ? 'Press <b>SPACE</b> to throw<small>You are the skip — make calls with keys 1–6</small>'
     : `Press <b>SPACE</b> to throw<small>You are ${game.player.name} (${game.player.label}). Tap <b>W</b> to sweep, follow the skip.</small>`;
@@ -88,6 +88,10 @@ function buildMenu() {
     b.onclick = () => { scIndex = i; startScenario(sc); };
     d.appendChild(b);
   });
+  const rb = document.createElement('button'); rb.className = 'drill rand';
+  rb.innerHTML = `<div class="g">RANDOM END</div><div class="t">🎲 Busy End</div><div class="l">A fresh house full of stones every time — guards, traffic and one open spot. N deals a new one; R replays it.</div>`;
+  rb.onclick = () => startScenario(randomEnd(undefined, settings));
+  d.appendChild(rb);
   const seg = (id, cb) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
     $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v);
   });
@@ -117,6 +121,7 @@ function openMenu() { paused = true; $('menu').classList.remove('hidden'); $('re
 function retry() { if (!$('menu').classList.contains('hidden')) return; loadScenario(currentSc); }
 function next() {
   if (currentSc.id === 'sandbox') return retry();
+  if (currentSc.group === 'Random end') return loadScenario(randomEnd(undefined, settings));
   scIndex = (SCENARIOS.indexOf(currentSc) + 1) % SCENARIOS.length; loadScenario(SCENARIOS[scIndex]);
 }
 
@@ -161,8 +166,8 @@ const aimKey = (fn) => () => { if (game.state === 'aim') { fn(game.callAim); sho
 const big = () => input.shift ? 0.2 : 0.05;
 input.on('arrowleft', aimKey(c => { c.x = Math.max(-2.2, Math.min(2.2, c.x - big() * screenSign())); }));
 input.on('arrowright', aimKey(c => { c.x = Math.max(-2.2, Math.min(2.2, c.x + big() * screenSign())); }));
-input.on('arrowup', aimKey(c => { c.w = Math.min(WEIGHTS.length - 1, c.w + 1); }));
-input.on('arrowdown', aimKey(c => { c.w = Math.max(0, c.w - 1); }));
+input.on('arrowup', aimKey(c => { c.m = stepWeight(c.m, -1, input.shift); }));
+input.on('arrowdown', aimKey(c => { c.m = stepWeight(c.m, +1, input.shift); }));
 input.on('q', aimKey(c => { c.curlSign *= -1; }));
 input.on('tab', () => { if (game.mode === 'sweep') { game.setPlayer(game.partner.id); showPrompt(); } });
 input.on('c', () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length]; });
@@ -187,7 +192,15 @@ function updateCamera(dt) {
     tmpP.set(x * 0.5, 2.7 + up * 1.6, -(y - 5.4 + up * 0.6)); tmpL.set(x, 0, -(y + 9 - up * 4.5));
   }
   else if (mode === 'skip') {
-    if (game.state === 'aim') { tmpP.set(0, 4.4, -(T + 3.6)); tmpL.set(0, 0, -(T - 1.4)); }
+    if (game.state === 'aim') {
+      // follow the called weight spot up the sheet when it's a guard
+      const m = game.callAim.m;
+      if (m > BACK_M + 0.01) { tmpP.set(0, 5.4, -(T + 5.4)); tmpL.set(0, 0, -(T - 0.4)); } // pull back to show the back line
+      else {
+        const ly = Math.min(T - 1.4, T + m + 0.8);
+        tmpP.set(0, 4.4 + (T - 1.4 - ly) * 0.3, -(T + 3.6)); tmpL.set(0, 0, -ly);
+      }
+    }
     else tmpP.set(game.shot.aimX * 0.3, 2.5, -(T + 3.4));
     const ly = Math.max(y, T - 9); if (game.state !== 'aim') tmpL.set(x * 0.5, 0, -((ly + T) / 2 - 1));
   } else if (mode === 'top') {
@@ -214,7 +227,7 @@ function poseFigures(dt) {
     const f = world.ensureSweeper(s, JACKETS[s.id]);
     const side = s.side; // +1 = +x side
     // after the shot the sweepers stop where they are
-    if (game.state !== 'done' || !f.endPos) f.endPos = [sx + side * 0.62, sy + (game.state === 'ready' ? -0.6 : 0.1)];
+    if (game.state !== 'done' || !f.endPos) f.endPos = [sx + side * 0.78, sy + (game.state === 'ready' ? -0.6 : 0.1)];
     const pos = f.endPos;
     const th = s.angle * Math.PI / 180;
     const p = s.pressure;
@@ -241,7 +254,13 @@ function poseFigures(dt) {
   const k = world.skipFig;
   k.visible = resolvedCam !== 'skip';
   world.aimMarker.visible = game.state === 'aim' && resolvedCam === 'skip';
-  if (world.aimMarker.visible) world.aimMarker.position.set(game.callAim.x, 0, -T);
+  world.weightMarker.visible = world.aimMarker.visible;
+  if (world.aimMarker.visible) {
+    const c = game.callAim, wn = weightName(c.m), hot = c.m > BACK_M + 0.01;
+    world.aimMarker.position.set(c.x, 0, -T);
+    // takeout weights sit just past the back line; draw weights are the spot itself
+    world.setWeightMarker(T + (hot ? BACK_M + 0.15 : c.m), c.x, (hot ? '▲'.repeat(wn.t.ch) + ' ' : '') + wn.n, wn.sub, hot);
+  }
   const ax = game.state === 'aim' ? game.callAim.x : game.shot.aimX;
   const holding = game.state === 'ready' || game.state === 'aim' || sy < SHEET.hogFar - 2;
   const bx = holding ? ax + 0.2 : Math.max(-1.9, Math.min(1.9, sx + 0.9)), by = holding ? T + 0.85 : Math.max(T - 1.5, Math.min(T + 2.2, sy + 1.6));
@@ -365,7 +384,7 @@ function drawMini() {
   g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), Hd); g.moveTo(0, Y(T)); g.lineTo(Wd, Y(T)); g.moveTo(0, Y(SHEET.backY)); g.lineTo(Wd, Y(SHEET.backY)); g.stroke();
   g.strokeStyle = '#c8202f'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(Wd, Y(SHEET.hogFar)); g.stroke();
   const dots = (arr, col, rad) => { g.fillStyle = col; for (const [x, y] of arr || []) if (y > bot - 1) { g.beginPath(); g.arc(X(x), Y(y), rad, 0, 7); g.fill(); } };
-  if (settings.showPred || settings.teaching) dots(game.unswept.path, 'rgba(0,170,220,.7)', 1.5);
+  if (settings.showPred || settings.teaching) dots(game.state === 'aim' ? game.aimPreview() : game.unswept.path, 'rgba(0,170,220,.7)', 1.5);
   dots(game.ghost, 'rgba(110,120,140,.6)', 1.8);
   dots(game.trail, '#c8202f', 2);
   const tg = game.sc.target;
@@ -377,6 +396,11 @@ function drawMini() {
   // skip's broom
   const bxm = game.state === 'aim' ? game.callAim.x : game.shot.aimX;
   g.fillStyle = '#123a7a'; g.fillRect(X(bxm) - 5, Y(T) - 2, 10, 4);
+  if (game.state === 'aim') {
+    const wy = T + Math.min(game.callAim.m, BACK_M + 0.15);
+    g.strokeStyle = game.callAim.m > BACK_M + 0.01 ? '#ff7a2f' : '#f2c81c'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(X(-SHEET.width / 2), Y(wy)); g.lineTo(X(SHEET.width / 2), Y(wy)); g.stroke();
+  }
 }
 
 // ---------- results -----------------------------------------------------------
@@ -415,8 +439,8 @@ function showResults() {
   if (settings.teaching) lines.push('<i>Teaching mode was on — effects were exaggerated.</i>');
   if (r.success) head = '🎉 In the green! ' + (sc.kind === 'hit' ? '— takeout made' : '');
   if (game.mode === 'call' && game.thrown) {
-    const t = game.thrown, ws = WEIGHTS[game.callAim.w];
-    lines.unshift(`You called <b>${ws.n}</b>; the thrower delivered ${Math.abs(t.weight - ws.m).toFixed(1)} m ${t.weight < ws.m ? 'light' : 'heavy'} and ${Math.abs((t.aimX - game.callAim.x) * 100).toFixed(0)} cm off your broom.`);
+    const t = game.thrown, cm = game.callAim.m;
+    lines.unshift(`You called <b>${weightName(cm).n}</b> weight; the thrower delivered ${Math.abs(t.weight - cm).toFixed(1)} m ${t.weight < cm ? 'light' : 'heavy'} and ${Math.abs((t.aimX - game.callAim.x) * 100).toFixed(0)} cm off your broom.`);
   }
   $('res-h').textContent = head;
   $('res-body').innerHTML = lines.map(l => `<div>${l}</div>`).join('');
@@ -473,7 +497,8 @@ function frame(now) {
     updateCamera(dt);
     world.setPoints(world.trailPts, game.trail);
     world.setPoints(world.ghostPts, game.ghost);
-    world.setPoints(world.predPts, settings.showPred || settings.teaching ? game.unswept.path : null);
+    const showP = settings.showPred || settings.teaching;
+    world.setPoints(world.predPts, !showP ? null : game.state === 'aim' ? game.aimPreview() : game.unswept.path);
     const sh = game.sim.shooter;
     audio.update(sh && sh.active ? Math.hypot(sh.vx, sh.vy) : 0, game.state === 'running' ? game.sweepers : [], now / 1000);
     hud();

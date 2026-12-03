@@ -26,3 +26,22 @@ for (const sc of SCENARIOS) {
     assert.ok(ai.rest);
   });
 }
+
+import { randomEnd } from '../src/scenarios.js';
+import { stepWeight, weightName, BACK_M } from '../src/game.js';
+test('random busy ends are reproducible and makeable', () => {
+  for (const seed of [11, 222, 3333]) {
+    const a = randomEnd(seed), b = randomEnd(seed);
+    assert.deepEqual(a, b);
+    assert.equal(a.group, 'Random end');
+    assert.ok(a.stones.length >= 4);
+  }
+});
+test('weight spot steps through the house and into takeouts', () => {
+  let m = 0; m = stepWeight(m, 1, false); assert.ok(Math.abs(m - 0.15) < 1e-9);
+  m = 1.8; m = stepWeight(m, 1, false); assert.equal(m, BACK_M);
+  m = stepWeight(m, 1, false); assert.equal(weightName(m).n, 'Hack weight');
+  m = stepWeight(m, -1, false); assert.equal(m, BACK_M);
+  assert.equal(weightName(-0.4).n, 'Top of the 4-foot');
+  assert.equal(weightName(-5).n, 'Guard');
+});

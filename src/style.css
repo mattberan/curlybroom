@@ -76,6 +76,7 @@ button:hover { background: #3560c0; }
 .seg button.on { background: var(--acc); color: #04220f; }
 #drills { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .drill { text-align: left; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.drill.rand { background: linear-gradient(160deg, rgba(51,255,153,.22), rgba(255,255,255,.06)); border-color: rgba(51,255,153,.6); }
 .drill .g { font-size: 10px; letter-spacing: .15em; opacity: .65; }
 .drill .t { font-size: 17px; font-weight: 900; margin: 2px 0 4px; }
 .drill .l { font-size: 12px; opacity: .8; font-weight: 500; line-height: 1.3; }

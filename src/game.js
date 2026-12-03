@@ -13,12 +13,39 @@ export const SWEEPERS = [
 
 export const TARGET_R = 0.25; // the green zone
 
-// Weights a skip can call (metres past the far tee line the stone would stop, unswept)
-export const WEIGHTS = [
-  { n: 'Guard', m: -6.0 }, { n: 'Top of the 12-foot', m: -1.8 }, { n: 'Top of the 4-foot', m: -0.6 },
-  { n: 'Tee line', m: 0 }, { n: 'Back 4-foot', m: 0.6 }, { n: 'Back line', m: 1.83 },
-  { n: 'Hack weight', m: 3.66 }, { n: 'Control weight', m: 6 }, { n: 'Normal takeout', m: 18 }, { n: 'Peel', m: 30 },
+// Weight a skip calls = metres past (+) / short of (−) the far tee line where the stone should
+// stop. Draw weights are a spot on the ice (the skip points the broom at it); takeout weights
+// are named speeds past the back line.
+export const BACK_M = SHEET.backY - SHEET.teeY;   // 1.83
+export const MIN_M = -8;                          // a long guard
+export const TAKEOUTS = [
+  { n: 'Hack weight', m: 3.66, ch: 1 }, { n: 'Control weight', m: 6, ch: 2 },
+  { n: 'Normal takeout', m: 18, ch: 3 }, { n: 'Peel', m: 30, ch: 4 },
 ];
+export function weightName(m) {
+  if (m > BACK_M + 0.01) { const t = [...TAKEOUTS].reverse().find(t => m >= t.m - 0.01) || TAKEOUTS[0]; return { n: t.n, sub: 'takeout weight', t }; }
+  const a = Math.abs(m), front = m < 0;
+  const dist = a < 0.05 ? 'on the tee line' : `${a.toFixed(1)} m ${front ? 'short of' : 'past'} the tee`;
+  let n;
+  if (m > BACK_M - 0.08) n = 'Back line';
+  else if (a <= 0.15) n = 'Button';
+  else if (a <= 0.61) n = front ? 'Top of the 4-foot' : 'Back 4-foot';
+  else if (a <= 1.22) n = front ? 'Top of the 8-foot' : 'Back 8-foot';
+  else if (a <= 1.83) n = front ? 'Top of the 12-foot' : 'Back 12-foot';
+  else if (a <= 3.0) n = 'Tight guard';
+  else n = 'Guard';
+  return { n, sub: dist };
+}
+// ↑ / ↓ moves the called spot up / down the sheet; past the back line it steps through takeouts
+export function stepWeight(m, dir, big) {
+  const step = big ? 0.6 : 0.15;
+  if (dir > 0) {
+    if (m < BACK_M - 1e-6) return Math.min(BACK_M, Math.round((m + step) / 0.15) * 0.15);
+    const nx = TAKEOUTS.find(t => t.m > m + 0.01); return nx ? nx.m : m;
+  }
+  if (m > BACK_M + 0.01) { const pv = [...TAKEOUTS].reverse().find(t => t.m < m - 0.01); return pv ? pv.m : BACK_M; }
+  return Math.max(MIN_M, Math.round((m - step) / 0.15) * 0.15);
+}
 const gauss = () => { let u = 0, w = 0; while (!u) u = Math.random(); while (!w) w = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
 
 const CALL_INTERVAL = 0.25; // s between skip decisions
@@ -79,17 +106,18 @@ export class Game {
     if (this.mode === 'call') {
       // the skip sets the broom and calls weight + turn before the throw
       this.state = 'aim';
-      const ws = sc.kind === 'hit' ? 8 : WEIGHTS.findIndex(w => w.m >= sc.target.y - SHEET.teeY - 0.3);
-      this.callAim = { x: sc.target.x + (sc.curlSign || 1) * -0.9, w: Math.max(0, ws), curlSign: sc.curlSign || 1 };
+      const m = sc.kind === 'hit' ? 18 : Math.round((sc.target.y - SHEET.teeY) / 0.15) * 0.15;
+      this.callAim = { x: sc.target.x + (sc.curlSign || 1) * -0.9, m, curlSign: sc.curlSign || 1 };
+      this.preview = null;
     }
   }
 
   // Call-the-shot: the AI thrower throws at your broom, with your weight and turn — plus human error.
   throwCalled() {
     if (this.state !== 'aim') return;
-    const c = this.callAim, w = WEIGHTS[c.w];
+    const c = this.callAim;
     const called = {
-      weight: w.m + gauss() * (0.45 + 0.04 * Math.abs(w.m)),
+      weight: c.m + gauss() * (0.45 + 0.04 * Math.abs(c.m)),
       aimX: c.x + gauss() * 0.07,
       rot: Math.max(1, 2.5 + gauss() * 0.35),
       curlSign: c.curlSign,
@@ -101,6 +129,15 @@ export class Game {
     this.unswept = simulateSolo(this.ice, shot.shooter, null, { path: true, pathEvery: 24 });
     this.thrown = called;
     this.state = 'running';
+  }
+  // what a perfect delivery of the current call would do (shown with P while aiming)
+  aimPreview() {
+    const c = this.callAim, key = `${c.x}|${c.m}|${c.curlSign}`;
+    if (this.preview?.key !== key) {
+      const th = makeThrow(this.ice, { aimX: c.x, weight: c.m, rot: 2.5, curlSign: c.curlSign });
+      this.preview = { key, path: simulateSolo(this.ice, th, null, { path: true, pathEvery: 24 }).path };
+    }
+    return this.preview.path;
   }
   reset() { this.load(this.sc); }
 
