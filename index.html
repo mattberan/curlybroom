@@ -52,6 +52,7 @@
   </div></div>
 
   <div id="menu" class="modal"><div class="card wide">
+    <div class="topbtns"><button id="btn-settings">⚙ Ice &amp; settings</button> <button id="btn-help">? How to sweep</button></div>
     <div class="logo">HURRY <span>HARD</span></div>
     <div class="sub">a curling sweeping simulator — build a throw, then sweep it. Same throw every attempt — only your sweeping changes.</div>
     <div class="opts">
@@ -59,15 +60,14 @@
         <div class="seg" id="opt-mode"><button data-v="sweep" class="on">Sweep drills</button><button data-v="skip">Skip drills</button><button data-v="call">Call the shot</button></div></div>
       <div id="opt-me-wrap"><div class="lbl">YOU SWEEP AS</div>
         <div class="seg" id="opt-me"><button data-v="L" class="on">Green · skip's left</button><button data-v="R">Red · skip's right</button></div></div>
-      <div><button id="btn-settings">⚙ Ice &amp; settings</button> <button id="btn-help">? How to sweep</button></div>
     </div>
     <div id="builder">
       <div class="bview">
         <div class="lbl">THE HOUSE — from the thrower's end</div>
-        <div class="seg small" id="b-placing"><button data-v="target" class="on">◎ Click: target</button><button data-v="broom" class="throw-only">🧹 Click: broom</button></div>
+        <div class="seg small" id="b-placing"><button data-v="target" class="on">◎ Click: target</button><button data-v="broom" class="throw-only">➶ Click: aim</button></div>
         <button id="b-reset" class="breset" title="Back to an open-ice draw to the button">↺ Reset</button>
         <canvas id="b-cv" width="300" height="480"></canvas>
-        <div class="bhint">Click to place the <b>target</b>, then the skip's <b>broom</b> (where the thrower aims). Drag anything to move it. Dotted ring = the perfect broom.</div>
+        <div class="bhint">Click to place the <b>target</b>, then the <b>aim</b> (the skip's broom, where the thrower aims). Drag anything to move it. Dotted ring = the perfect aim.</div>
       </div>
       <div class="bside">
         <div class="bcard throw-only">

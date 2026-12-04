@@ -107,3 +107,5 @@ button.go:hover { background: #6dffb7; }
 .mode-call .throw-only { display: none !important; }
 .call-only { display: none; } .mode-call .call-only { display: block; }
 .breset { font-size: 12px; padding: 5px 10px; margin-left: 6px; vertical-align: top; margin-top: 4px; }
+#menu .card { position: relative; }
+.topbtns { position: absolute; top: 22px; right: 26px; display: flex; gap: 8px; }

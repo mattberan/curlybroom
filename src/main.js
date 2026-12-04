@@ -140,7 +140,7 @@ function syncBuilderUI() {
   $('b-rv').textContent = `${s.rot.toFixed(1)} rotations`;
   w.parentElement.querySelector('.scale').innerHTML = hit ? '<span>hack</span><span>control</span><span>peel</span>' : '<span>light</span><span>on target</span><span>heavy</span>';
   const inf = builder.info;
-  $('b-line').textContent = 'Broom ' + inf.line; $('b-result').textContent = inf.result;
+  $('b-line').textContent = 'Aim ' + inf.line; $('b-result').textContent = inf.result;
   $('b-turn').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === s.curlSign));
   $('b-placing').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === builder.placing));
   $('b-ch').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === s.challenge));
