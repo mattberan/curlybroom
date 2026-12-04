@@ -42,6 +42,9 @@ OFF · HURRY HARD (both) · "<name>! CURL!" (primary sweeps 45° toward the curl
 - **Ice:** one consistent championship sheet. It never varies between scenarios, but it can be tuned on the Settings page (draw time, curl, sweep effect, directional effect, bounce).
 - Every "to verify" number gets researched and checked against sources in Stage 1 before we tune.
 
+## Shot builder (the menu)
+The menu has an overhead view of the house from the thrower's end. You click the target, then the skip's broom (where the thrower aims; you usually aim outside the target and let it curl in). Drag anything to move it. Turn is a switch, and weight (light ↔ heavy relative to the target) and spin are sliders. The unswept path is drawn live, including what it hits, and a dotted ring shows the perfect broom. The challenges are Open ice, Button, Block, Sneak around, Takeout, Freeze and Full house; each places stones relative to the target and the line. The classic drills are presets that load into the builder. Every built throw is deterministic.
+
 ## Call the shot (skip mode)
 The skip sets the line with the broom (← →) and shows weight by moving a glowing band up and down the sheet to the spot where the stone should stop (↑ ↓). Past the back line, the band steps through the takeout weights: hack, control, normal and peel. The AI thrower delivers the call with human error. P shows the path a perfect delivery of the call would take.
 

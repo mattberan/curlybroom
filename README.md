@@ -11,5 +11,6 @@ Each version is tagged in git. To play an older one:
 - `git checkout v0.1` (then `Play.command`) — the first version
 - `git checkout v0.2` — jointed (IK) curlers, Call the shot with named weights
 - `git checkout v0.3` — simple curlers again, weight-spot band, Traffic drills, random Busy End
+- `git checkout v0.4` — shot builder menu (click target + broom, turn/weight/spin, challenges, presets)
 - `git checkout main` — return to the latest
 - `git tag` lists all versions

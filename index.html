@@ -48,12 +48,12 @@
     <div id="res-body"></div>
     <canvas id="res-tl" width="640" height="150"></canvas>
     <div class="legend"><span class="sw you"></span>you <span class="sw prt"></span>partner <span class="sw cl"></span>skip calling for you</div>
-    <div class="btns"><button id="res-retry">↻ Same throw (R)</button><button id="res-next">Next drill (N)</button><button id="res-menu">Menu (Esc)</button></div>
+    <div class="btns"><button id="res-retry">↻ Same throw (R)</button><button id="res-next">Next (N)</button><button id="res-menu">Menu (Esc)</button></div>
   </div></div>
 
   <div id="menu" class="modal"><div class="card wide">
     <div class="logo">HURRY <span>HARD</span></div>
-    <div class="sub">a curling sweeping simulator — every drill is the same throw, every time. Only your sweeping changes.</div>
+    <div class="sub">a curling sweeping simulator — build a throw, then sweep it. Same throw every attempt — only your sweeping changes.</div>
     <div class="opts">
       <div><div class="lbl">MODE</div>
         <div class="seg" id="opt-mode"><button data-v="sweep" class="on">Sweep drills</button><button data-v="skip">Skip drills</button><button data-v="call">Call the shot</button></div></div>
@@ -61,16 +61,36 @@
         <div class="seg" id="opt-me"><button data-v="L" class="on">Green · skip's left</button><button data-v="R">Red · skip's right</button></div></div>
       <div><button id="btn-settings">⚙ Ice &amp; settings</button> <button id="btn-help">? How to sweep</button></div>
     </div>
-    <div id="drills"></div>
-    <details id="lab"><summary>Throw Lab — build your own throw</summary>
-      <div class="labgrid">
-        <label>Weight — short / long of the button <input type="range" id="lab-w" min="-4" max="3" step="0.1" value="-1.2"><b id="lab-wv"></b></label>
-        <label>Line — wide / narrow of the normal line <input type="range" id="lab-a" min="-0.6" max="0.6" step="0.02" value="0"><b id="lab-av"></b></label>
-        <label>Spin — rotations <input type="range" id="lab-r" min="0.5" max="6" step="0.1" value="2.5"><b id="lab-rv"></b></label>
-        <label>Turn <select id="lab-c"><option value="1">Clockwise (curls right)</option><option value="-1">Counter-clockwise (curls left)</option></select></label>
-        <button id="lab-go">Throw it</button>
+    <div id="builder">
+      <div class="bview">
+        <div class="lbl">THE HOUSE — from the thrower's end</div>
+        <div class="seg small" id="b-placing"><button data-v="target" class="on">◎ Click: target</button><button data-v="broom" class="throw-only">🧹 Click: broom</button></div>
+        <canvas id="b-cv" width="300" height="480"></canvas>
+        <div class="bhint">Click to place the <b>target</b>, then the skip's <b>broom</b> (where the thrower aims). Drag anything to move it. Dotted ring = the perfect broom.</div>
       </div>
-    </details>
+      <div class="bside">
+        <div class="bcard throw-only">
+          <div class="lbl">TURN</div>
+          <div class="seg" id="b-turn"><button data-v="1">⟳ Clockwise · curls right</button><button data-v="-1">⟲ Counter-clockwise · curls left</button></div>
+          <div class="lbl" style="margin-top:12px">WEIGHT <b id="b-wv"></b></div>
+          <input type="range" id="b-w" min="-4" max="3" step="0.1">
+          <div class="scale"><span>light</span><span>on target</span><span>heavy</span></div>
+          <div class="lbl" style="margin-top:8px">SPIN <b id="b-rv"></b></div>
+          <input type="range" id="b-r" min="0.5" max="6" step="0.1">
+          <div class="scale"><span>barely turning</span><span>normal</span><span>spinning fast</span></div>
+          <div class="lbl" style="margin-top:8px">LINE</div><div id="b-line" class="bline"></div>
+        </div>
+        <div class="bcard call-only"><b>Call the shot:</b> you set the broom, weight and turn on the ice. Here you only choose the target and what's in the way.</div>
+        <div id="b-result" class="bres"></div>
+        <button id="b-go" class="go">Throw it ▶</button>
+        <div class="lbl" style="margin-top:16px">CHALLENGE</div>
+        <div id="b-ch" class="chips"></div>
+        <div id="b-chd" class="chd"></div>
+        <div class="lbl" style="margin-top:14px">PRESETS — the classic drills, loaded into the builder</div>
+        <div id="b-pre" class="chips pre"></div>
+        <div id="b-lesson" class="chd"></div>
+      </div>
+    </div>
   </div></div>
 
   <div id="settings" class="modal hidden"><div class="card">

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { SHEET, DT, DEFAULT_SETTINGS } from './physics.js';
 import { Game, SWEEPERS, TARGET_R, weightName, stepWeight, BACK_M } from './game.js';
-import { SCENARIOS, sandboxScenario, randomEnd } from './scenarios.js';
+import { SCENARIOS, randomEnd } from './scenarios.js';
+import { Builder, CHALLENGES } from './builder.js';
+const PRESETS = SCENARIOS;
 import { World } from './render/world.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -36,7 +38,7 @@ const world = new World($('gl'));
 const input = new Input();
 const audio = new Audio();
 const game = new Game(settings);
-let scIndex = 0, currentSc = SCENARIOS[0];
+let currentSc = null;
 let camMode = 'auto';
 const CAMS = ['auto', 'chase', 'skip', 'top', 'broadcast'];
 let resolvedCam = 'chase';
@@ -81,32 +83,31 @@ function showPrompt() {
 
 // ---------- menu ------------------------------------------------------------
 function buildMenu() {
-  const d = $('drills'); d.innerHTML = '';
-  SCENARIOS.forEach((sc, i) => {
-    const b = document.createElement('button'); b.className = 'drill';
-    b.innerHTML = `<div class="g">${sc.group.toUpperCase()}</div><div class="t">${sc.title}</div><div class="l">${sc.lesson}</div>`;
-    b.onclick = () => { scIndex = i; startScenario(sc); };
-    d.appendChild(b);
-  });
-  const rb = document.createElement('button'); rb.className = 'drill rand';
-  rb.innerHTML = `<div class="g">RANDOM END</div><div class="t">🎲 Busy End</div><div class="l">A fresh house full of stones every time — guards, traffic and one open spot. N deals a new one; R replays it.</div>`;
-  rb.onclick = () => startScenario(randomEnd(undefined, settings));
-  d.appendChild(rb);
   const seg = (id, cb) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
     $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v);
   });
-  seg('opt-mode', v => { game.mode = v; $('opt-me-wrap').classList.toggle('hidden', v !== 'sweep'); });
+  seg('opt-mode', v => { game.mode = v; $('opt-me-wrap').classList.toggle('hidden', v !== 'sweep'); $('menu').classList.toggle('mode-call', v === 'call'); });
   seg('opt-me', v => { game.setPlayer(v); });
-  const lab = () => {
-    const w = +$('lab-w').value, l = +$('lab-a').value;
-    $('lab-wv').textContent = `${Math.abs(w).toFixed(1)} m ${w < 0 ? 'short' : w > 0 ? 'long' : '— on the button'}`;
-    $('lab-av').textContent = l === 0 ? 'on line' : `${Math.abs(l * 100).toFixed(0)} cm ${l > 0 ? 'narrow' : 'wide'}`;
-    $('lab-rv').textContent = (+$('lab-r').value).toFixed(1);
-  };
-  ['lab-w', 'lab-a', 'lab-r'].forEach(id => $(id).oninput = lab); lab();
-  $('lab-go').onclick = () => startScenario(sandboxScenario({
-    weight: +$('lab-w').value, line: +$('lab-a').value, rot: +$('lab-r').value, curlSign: +$('lab-c').value,
-  }));
+  seg('b-placing', v => { builder.placing = v; });
+  seg('b-turn', v => builder.set('curlSign', +v));
+  $('b-w').oninput = e => builder.set(builder.s.kind === 'hit' ? 'hitWeight' : 'weightErr', +e.target.value);
+  $('b-r').oninput = e => builder.set('rot', +e.target.value);
+  $('b-go').onclick = () => startScenario(builder.scenario());
+  const ch = $('b-ch');
+  for (const c of CHALLENGES) {
+    const b = document.createElement('button'); b.textContent = c.n; b.dataset.v = c.id;
+    b.onclick = () => builder.setChallenge(c.id); ch.appendChild(b);
+  }
+  const dice = document.createElement('button'); dice.textContent = '🎲'; dice.title = 'New layout'; dice.id = 'b-dice';
+  dice.onclick = () => builder.reshuffle(); ch.appendChild(dice);
+  const pre = $('b-pre');
+  PRESETS.forEach((sc, i) => {
+    const b = document.createElement('button'); b.textContent = sc.title; b.title = sc.lesson; b.dataset.v = sc.id;
+    b.onclick = () => builder.loadPreset(sc); pre.appendChild(b);
+  });
+  const rb = document.createElement('button'); rb.textContent = '🎲 Busy End'; rb.dataset.v = 'busy';
+  rb.onclick = () => builder.loadPreset(randomEnd(undefined, settings)); pre.appendChild(rb);
+  syncBuilderUI();
   $('btn-settings').onclick = openSettings;
   $('btn-help').onclick = () => $('help').classList.remove('hidden');
   $('help-close').onclick = () => $('help').classList.add('hidden');
@@ -119,10 +120,34 @@ function startScenario(sc) {
 }
 function openMenu() { paused = true; $('menu').classList.remove('hidden'); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); }
 function retry() { if (!$('menu').classList.contains('hidden')) return; loadScenario(currentSc); }
+// N: next preset drill, a new Busy End / Full House layout, or the same custom throw again
 function next() {
-  if (currentSc.id === 'sandbox') return retry();
-  if (currentSc.group === 'Random end') return loadScenario(randomEnd(undefined, settings));
-  scIndex = (SCENARIOS.indexOf(currentSc) + 1) % SCENARIOS.length; loadScenario(SCENARIOS[scIndex]);
+  if (currentSc.seed != null) builder.loadPreset(randomEnd(undefined, settings));
+  else if (currentSc.presetId) builder.loadPreset(PRESETS[(PRESETS.findIndex(p => p.id === currentSc.presetId) + 1) % PRESETS.length]);
+  else if (builder.s.challenge === 'full') builder.reshuffle();
+  else return retry();
+  loadScenario(builder.scenario());
+}
+
+// ---------- shot builder ------------------------------------------------------
+const builder = new Builder($('b-cv'), () => game.ice, () => syncBuilderUI());
+function syncBuilderUI() {
+  const s = builder.s, hit = s.kind === 'hit', w = $('b-w');
+  w.min = hit ? 2 : -4; w.max = hit ? 30 : 3; w.step = hit ? 0.5 : 0.1;
+  w.value = hit ? s.hitWeight : s.weightErr; $('b-r').value = s.rot;
+  $('b-wv').textContent = hit ? `${weightName(s.hitWeight).n} (takeout)` : Math.abs(s.weightErr) < 0.05 ? 'right on the target' : `${Math.abs(s.weightErr).toFixed(1)} m ${s.weightErr < 0 ? 'light' : 'heavy'} — the sweepers make up the rest`;
+  $('b-rv').textContent = `${s.rot.toFixed(1)} rotations`;
+  w.parentElement.querySelector('.scale').innerHTML = hit ? '<span>hack</span><span>control</span><span>peel</span>' : '<span>light</span><span>on target</span><span>heavy</span>';
+  const inf = builder.info;
+  $('b-line').textContent = 'Broom ' + inf.line; $('b-result').textContent = inf.result;
+  $('b-turn').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === s.curlSign));
+  $('b-placing').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === builder.placing));
+  $('b-ch').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === s.challenge));
+  $('b-dice').classList.toggle('hidden', s.challenge !== 'full');
+  const c = CHALLENGES.find(c => c.id === s.challenge);
+  $('b-chd').textContent = c ? c.d : '';
+  $('b-pre').querySelectorAll('button').forEach(b => b.classList.toggle('on', s.preset && (b.dataset.v === s.preset.id || (b.dataset.v === 'busy' && s.preset.seed != null))));
+  $('b-lesson').textContent = s.preset ? `${s.preset.title}: ${s.preset.lesson}` : '';
 }
 
 function openSettings() {
@@ -143,7 +168,7 @@ function openSettings() {
   }
   $('settings').classList.remove('hidden');
 }
-function changed() { saveSettings(); applySettings(); if (game.sc && game.state !== 'running') loadScenario(currentSc); }
+function changed() { saveSettings(); applySettings(); builder.changed(); if (game.sc && game.state !== 'running') loadScenario(currentSc); }
 $('set-close').onclick = () => { $('settings').classList.add('hidden'); changed(); };
 $('set-reset').onclick = () => { settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULTS }; changed(); openSettings(); };
 
@@ -512,7 +537,7 @@ window.addEventListener('resize', resize);
 resize();
 applySettings();
 buildMenu();
-loadScenario(SCENARIOS[0]);
+builder.changed(); loadScenario(builder.scenario());
 paused = true;
 // render a pretty backdrop behind the menu
 world.syncStones(game.sim.stones); poseFigures(0.016); world.camPos.set(3.5, 2.2, -(T - 7)); world.camLook.set(0, 0, -T);
