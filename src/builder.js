@@ -201,7 +201,6 @@ export class Builder {
     g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), chh); g.moveTo(0, Y(T)); g.lineTo(cw, Y(T)); g.moveTo(0, Y(SHEET.backY)); g.lineTo(cw, Y(SHEET.backY)); g.stroke();
     g.strokeStyle = '#c8202f'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(cw, Y(SHEET.hogFar)); g.stroke();
     g.fillStyle = '#7a8aa8'; g.font = '600 11px system-ui'; g.fillText('HOG LINE', 6, Y(SHEET.hogFar) - 5);
-    g.fillText('▼ you throw from here', 6, chh - 8);
     // where a perfect broom would be (faint hint)
     const pbx = this.perfectBroomX();
     g.setLineDash([4, 4]); g.strokeStyle = 'rgba(29,63,143,.45)'; g.lineWidth = 1.5; g.beginPath(); g.arc(X(pbx), Y(T), 0.17 * sc, 0, 7); g.stroke(); g.setLineDash([]);
