@@ -157,8 +157,8 @@ export class Game {
     const dir = (s) => ({ id: s.id, pressure: 1, angle: 45 * s.push, mode: 'perp' });
     const flat = (s) => ({ id: s.id, pressure: 1, angle: 0, mode: 'perp' });
     return [
-      { key: 'OFF', text: 'OFF!', sub: 'Whoa — nobody sweeps', plan: [] },
-      { key: 'HARD', text: 'HURRY HARD!', sub: 'Both sweepers — straight and further', plan: [flat(curlS), flat(strS)] },
+      { key: 'OFF', text: 'OFF!', sub: 'Nobody sweeps', plan: [] },
+      { key: 'HARD', text: 'SWEEP!', sub: 'Both sweepers — straight and further', plan: [flat(curlS), flat(strS)] },
       { key: 'CURL', text: `${curlS.name.toUpperCase()}! CURL!`, sub: `${curlS.name} sweeps toward the curl at 45°`, primary: curlS.id, plan: [dir(curlS)] },
       { key: 'STRAIGHT', text: `${strS.name.toUpperCase()}! STRAIGHT!`, sub: `${strS.name} sweeps away from the curl at 45°`, primary: strS.id, plan: [dir(strS)] },
       { key: 'CURL_HARD', text: 'CURL — HARD!', sub: `${curlS.name} at 45° toward the curl, ${strS.name} for weight`, primary: curlS.id, plan: [dir(curlS), flat(strS)] },

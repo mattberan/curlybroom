@@ -66,7 +66,7 @@ export class World {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 120), new THREE.MeshStandardMaterial({ color: 0x0d1424, roughness: 0.9 }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.01, -mid); scene.add(floor);
     // end walls with banners
-    for (const [z, txt] of [[-(SHEET.endY + 0.3), 'HURRY HARD  •  SWEEP TRAINING CENTRE'], [-(SHEET.startY - 0.3), 'HURRY HARD']]) {
+    for (const [z, txt] of [[-(SHEET.endY + 0.3), 'CURLYBROOM  •  SWEEP TRAINING CENTRE'], [-(SHEET.startY - 0.3), 'CURLYBROOM']]) {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(18, 1.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x0f2a66, roughness: 0.6 }));
       wall.position.set(0, 0.6, z); scene.add(wall);
       const ban = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.1), new THREE.MeshBasicMaterial({ map: bannerTexture(txt) }));

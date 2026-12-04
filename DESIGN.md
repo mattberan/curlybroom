@@ -1,6 +1,6 @@
-# Sweeper (working title) — Design Doc
+# CurlyBroom — Design Doc
 
-_Last updated: 2026-12-03 — v0.3: weight-spot calling, Traffic drills, random Busy End_
+_Last updated: 2026-12-04 — renamed CurlyBroom; shot builder (v0.4)_
 
 A training simulator for **curling sweeping**. It's not a scored game: you practise by repeating fixed throws until you can sweep them where they need to go. Built with Three.js in the browser.
 
@@ -11,7 +11,7 @@ A training simulator for **curling sweeping**. It's not a scored game: you pract
 4. **No score.** Feedback comes from what happened (where it stopped, the ghost comparison, a sweep timeline), not from points.
 
 ## Modes
-- **Sweep drills:** an AI skip calls ("Hurry!", "Hard!", "Off!", "Whoa!", "Clean!"). You sweep, and an AI partner sweeper follows the same calls.
+- **Sweep drills:** an AI skip calls ("Sweep!", "Off!", "Curl!", "Straight!"). You sweep, and an AI partner sweeper follows the same calls.
 - **Skip drills:** you call line and weight, and the AI sweepers follow your calls. Teaches reading the stone from the house.
 - **Teaching mode** (toggle, works in both): exaggeration slider, slow motion, heat/friction overlay, predicted path, unswept ghost.
 
@@ -25,7 +25,7 @@ A training simulator for **curling sweeping**. It's not a scored game: you pract
 - Fatigue: hard sweeping drains stamina, which lowers effectiveness.
 
 ## Skip calls
-OFF · HURRY HARD (both) · "<name>! CURL!" (primary sweeps 45° toward the curl) · "<name>! STRAIGHT!" (primary sweeps 45° away from the curl) · CURL/STRAIGHT — HARD (primary directional + the other for weight).
+OFF · SWEEP! (both) · "<name>! CURL!" (primary sweeps 45° toward the curl) · "<name>! STRAIGHT!" (primary sweeps 45° away from the curl) · CURL/STRAIGHT — HARD (primary directional + the other for weight).
 
 ## Physics model (custom, no generic engine)
 - **Fixed timestep (e.g. 240 Hz), seeded, deterministic.** Required for identical replays and ghosts.
@@ -81,4 +81,4 @@ Realistic sheet: pebbled, reflective ice, painted house rings, granite stones, a
 - **Where we differ:** our sweeping is continuous and physical rather than discrete taps. Pressure, stroke rate, brush placement, timing and fatigue all matter, sweepers follow calls, and the size of each effect is realistic. Directional (side) sweeping has only a small effect under modern brush rules, so we won't show the big bends their arrows suggest.
 
 ## Open questions
-- Name (candidates: Hurry Hard, Pebble, Brushwork).
+- ~~Name~~ → **CurlyBroom** (decided 2026-12-04).

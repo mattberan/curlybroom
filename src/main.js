@@ -315,7 +315,7 @@ function hud() {
   if (game.state === 'done' && hud.doneFor !== game.result) {
     hud.doneFor = game.result;
     $('call-txt').className = game.success ? 'c-CURL' : 'c-OFF';
-    $('call-txt').textContent = game.success ? 'IN THE GREEN!' : 'WHOA.';
+    $('call-txt').textContent = game.success ? 'IN THE GREEN!' : 'MISSED.';
     $('call-sub').textContent = game.success ? 'Nice sweeping 🎉' : '';
     if (game.success) audio.say('Yes! In the green!');
   }

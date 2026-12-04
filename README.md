@@ -1,4 +1,4 @@
-# Hurry Hard — curling sweeping simulator
+# CurlyBroom — curling sweeping simulator
 
 **Play:** double-click `Play.command`, or run `npm run dev` and open http://localhost:5179
 
@@ -12,5 +12,6 @@ Each version is tagged in git. To play an older one:
 - `git checkout v0.2` — jointed (IK) curlers, Call the shot with named weights
 - `git checkout v0.3` — simple curlers again, weight-spot band, Traffic drills, random Busy End
 - `git checkout v0.4` — shot builder menu (click target + broom, turn/weight/spin, challenges, presets)
+- `git checkout v0.5` — renamed CurlyBroom (no more "Hurry Hard" / "Whoa"), quieter menu
 - `git checkout main` — return to the latest
 - `git tag` lists all versions

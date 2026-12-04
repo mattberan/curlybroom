@@ -35,7 +35,7 @@ export function iceCanvas({ logos = true } = {}) {
   if (logos) {
     g.save(); g.globalAlpha = 0.16; g.fillStyle = '#123a7a';
     g.font = `900 ${Math.round(0.55 * PPM)}px system-ui, sans-serif`; g.textAlign = 'center';
-    for (const y of [5, 11, 17]) { g.save(); g.translate(X(0), Y(y)); g.fillText('HURRY HARD', 0, 0); g.restore(); }
+    for (const y of [5, 11, 17]) { g.save(); g.translate(X(0), Y(y)); g.fillText('CURLYBROOM', 0, 0); g.restore(); }
     g.restore();
   }
 
