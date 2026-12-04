@@ -37,7 +37,7 @@ export class Figure {
     scene.add(this.handle, hg, ...this.arms);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.4, 40), new THREE.MeshBasicMaterial({ color: 0x33ff99, transparent: true, opacity: 0, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.004; root.add(this.ring);
-    this.phase = 0; this.celebrateT = 0;
+    this.phase = 0; this.amp = 0; this.celebrateT = 0;
     this.headAnchor = new THREE.Vector3();
   }
   set visible(b) { this.root.visible = this.handle.visible = this.headGrp.visible = b; this.arms.forEach(a => a.visible = b); }
@@ -52,9 +52,12 @@ export class Figure {
     this.root.rotation.y = Math.atan2(-dx, -dz);
     const tl = celebrate ? 0 : 0.2 + 0.55 * lean;
     this.torso.rotation.x = -tl; this.hip.position.y = 0.9 - tl * 0.18;
-    const walking = speed > 0.05;
-    this.phase += dt * (walking ? 7 : 0);
-    const sw = walking ? Math.sin(this.phase) * 0.35 : 0;
+    // stride cadence follows ground speed (~1.3 m per full left-right cycle), and the swing
+    // shrinks smoothly as they slow, so feet never skate or freeze mid-step
+    this.phase += dt * (speed / 1.3) * Math.PI * 2;
+    const ampT = 0.12 + 0.28 * Math.min(1, speed / 2);
+    this.amp += ((speed > 0.03 ? ampT : 0) - this.amp) * (1 - Math.exp(-dt * 4));
+    const sw = Math.sin(this.phase) * this.amp;
     this.legs[0].rotation.x = sw; this.legs[1].rotation.x = -sw;
     this.root.updateMatrixWorld(true);
     this.headAnchor.set(0, 1.45, 0); this.root.localToWorld(this.headAnchor);
