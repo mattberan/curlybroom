@@ -106,3 +106,4 @@ button.go:hover { background: #6dffb7; }
 .chd { font-size: 12px; opacity: .75; margin-top: 6px; min-height: 16px; }
 .mode-call .throw-only { display: none !important; }
 .call-only { display: none; } .mode-call .call-only { display: block; }
+.breset { font-size: 12px; padding: 5px 10px; margin-left: 6px; vertical-align: top; margin-top: 4px; }

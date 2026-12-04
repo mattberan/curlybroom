@@ -93,6 +93,7 @@ function buildMenu() {
   $('b-w').oninput = e => builder.set(builder.s.kind === 'hit' ? 'hitWeight' : 'weightErr', +e.target.value);
   $('b-r').oninput = e => builder.set('rot', +e.target.value);
   $('b-go').onclick = () => startScenario(builder.scenario());
+  $('b-reset').onclick = () => { builder.fresh(); builder.placing = 'target'; builder.changed(); };
   const ch = $('b-ch');
   for (const c of CHALLENGES) {
     const b = document.createElement('button'); b.textContent = c.n; b.dataset.v = c.id;
