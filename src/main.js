@@ -200,8 +200,13 @@ input.on('c', () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length];
 input.on('p', () => { settings.showPred = !settings.showPred; saveSettings(); });
 ['OFF', 'HARD', 'CURL', 'STRAIGHT', 'CURL_HARD', 'STRAIGHT_HARD'].forEach((k, i) =>
   input.on(String(i + 1), () => { if (game.mode !== 'sweep' && game.state === 'running') game.playerCall(k); }));
-window.addEventListener('keydown', e => { if (e.key === 'Shift') ffwd = true; });
+// Shift = fast-forward, but only when pressed while a stone is already moving. Shift is also the
+// "big step" key while calling the shot, so it must not carry into the throw, and it is
+// cleared whenever the window loses focus (a missed keyup used to leave it stuck at 4x).
+window.addEventListener('keydown', e => { if (e.key === 'Shift' && !e.repeat && game.state === 'running') ffwd = true; });
 window.addEventListener('keyup', e => { if (e.key === 'Shift') ffwd = false; });
+window.addEventListener('blur', () => { ffwd = false; });
+document.addEventListener('visibilitychange', () => { ffwd = false; });
 
 // ---------- camera -----------------------------------------------------------
 const tmpP = new THREE.Vector3(), tmpL = new THREE.Vector3();
@@ -509,7 +514,7 @@ function frame(now) {
     const pin = { pressure: input.pressure, angle: input.angle * sign, mode: input.mode };
     let n = 0;
     while (acc >= DT && n < 2400) { game.update(pin); acc -= DT; n++; }
-    if (game.state !== 'running') acc = 0;
+    if (game.state !== 'running') { acc = 0; ffwd = false; }
     // hit sounds
     const ev = game.sim.events;
     for (let i = prevEvents; i < ev.length; i++) if (ev[i].type === 'hit') audio.hit(0.8);
