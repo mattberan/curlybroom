@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHEET, DT, DEFAULT_SETTINGS } from './physics.js';
-import { Game, THROWERS, SWEEPERS, TARGET_R, weightName, stepWeight, BACK_M } from './game.js';
+import { Game, SWEEPERS, TARGET_R, weightName, stepWeight, BACK_M } from './game.js';
 import { SCENARIOS, randomEnd } from './scenarios.js';
 import { Builder, CHALLENGES } from './builder.js';
 const PRESETS = SCENARIOS;
@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id);
 const T = SHEET.teeY, R = SHEET.stoneR;
 
 // ---------- settings --------------------------------------------------------
-const UI_DEFAULTS = { showPred: false, voice: true, sound: true, thrower: 'club' };
+const UI_DEFAULTS = { showPred: false, voice: true, sound: true };
 let settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULTS, ...JSON.parse(localStorage.getItem('hh-settings') || '{}') };
 const saveSettings = () => localStorage.setItem('hh-settings', JSON.stringify(settings));
 
@@ -54,7 +54,7 @@ function applySettings() {
 
 function loadScenario(sc) {
   currentSc = sc;
-  game.load(sc); $('thrower').className = 'hidden';
+  game.load(sc);
   game.shownResults = false;
   input.reset();
   world.clearChannel();
@@ -90,12 +90,6 @@ function buildMenu() {
   seg('opt-me', v => { game.setPlayer(v); });
   seg('b-placing', v => { builder.placing = v; });
   seg('b-turn', v => builder.set('curlSign', +v));
-  const syncThrower = () => {
-    $('b-thrower').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.thrower));
-    $('b-thrower-d').textContent = (THROWERS.find(t => t.id === settings.thrower) || THROWERS[1]).d;
-  };
-  seg('b-thrower', v => { settings.thrower = v; saveSettings(); syncThrower(); });
-  syncThrower();
   $('b-w').oninput = e => builder.set(builder.s.kind === 'hit' ? 'hitWeight' : 'weightErr', +e.target.value);
   $('b-r').oninput = e => builder.set('rot', +e.target.value);
   $('b-go').onclick = () => startScenario(builder.scenario());
@@ -183,13 +177,7 @@ $('set-reset').onclick = () => { settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULT
 input.on(' ', () => {
   audio.init();
   if (paused) return;
-  if (game.state === 'aim') {
-    game.throwCalled(); showPrompt();
-    // the thrower calls out how the release went, a beat after letting go
-    $('thrower-txt').textContent = game.shout.text;
-    $('thrower').className = game.shout.bad ? 'bad' : '';
-    setTimeout(() => audio.say(game.shout.text.replace('—', ',')), 700);
-  }
+  if (game.state === 'aim') { game.throwCalled(); showPrompt(); }
   else if (game.state === 'ready') { game.start(); showPrompt(); }
   else if (game.state === 'done') retry();
 });

@@ -112,8 +112,3 @@ button.go:hover { background: #6dffb7; }
 .topbtns button.icon { width: 34px; height: 34px; padding: 0; border-radius: 50%; background: transparent; border: 1px solid rgba(160,200,255,.25);
   font-size: 16px; opacity: .55; display: grid; place-items: center; }
 .topbtns button.icon:hover { opacity: 1; background: rgba(255,255,255,.08); }
-#thrower { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center;
-  background: rgba(8,16,40,.8); border: 1px solid rgba(150,190,255,.35); border-radius: 12px; padding: 6px 16px; }
-#thrower span { display: block; font-size: 10px; letter-spacing: .2em; opacity: .65; font-weight: 800; }
-#thrower b { font-size: 20px; font-weight: 900; }
-#thrower.bad b { color: #ffb15c; }
