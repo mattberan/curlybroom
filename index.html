@@ -16,6 +16,7 @@
       <div class="lesson" id="scn-lesson"></div>
     </div>
     <div id="call"><div id="call-who">SKIP</div><div id="call-txt"></div><div id="call-sub"></div></div>
+    <div id="thrower" class="hidden"><span>THROWER</span><b id="thrower-txt"></b></div>
     <div id="mini" class="panel"><canvas id="mini-c" width="200" height="300"></canvas></div>
     <div id="me" class="panel">
       <div class="row"><span id="me-name" class="big"></span><span id="me-role" class="tag"></span></div>
@@ -81,7 +82,10 @@
           <div class="scale"><span>barely turning</span><span>normal</span><span>spinning fast</span></div>
           <div class="lbl" style="margin-top:8px">LINE</div><div id="b-line" class="bline"></div>
         </div>
-        <div class="bcard call-only"><b>Call the shot:</b> you set the broom, weight and turn on the ice. Here you only choose the target and what's in the way.</div>
+        <div class="bcard call-only"><b>Call the shot:</b> you set the broom, weight and turn on the ice. Here you only choose the target and what's in the way.
+          <div class="lbl" style="margin-top:10px">YOUR THROWER</div>
+          <div id="b-thrower" class="seg small"><button data-v="sharp">Sharp</button><button data-v="club">Club</button><button data-v="rough">Rough</button></div>
+          <div id="b-thrower-d" class="chd"></div></div>
         <div id="b-result" class="bres"></div>
         <button id="b-go" class="go">Throw it ▶</button>
         <div class="lbl" style="margin-top:16px">CHALLENGE</div>
@@ -121,7 +125,7 @@
       <p>Green stands on the skip's left and pushes the stone toward the skip's right; Red does the opposite.</p>
       <h3>Other keys</h3>
       <h3>Call the shot</h3>
-      <p>You're the skip at the far end. Set the broom (the line) with <b>← →</b>. Move the glowing weight band up and down the sheet with <b>↑ ↓</b> to show where the stone should stop. Past the back line it becomes takeout weight. Hold Shift for big moves, and pick the turn with <b>Q</b>. <b>P</b> shows the path a perfect throw of your call would take. Press <b>Space</b> and the thrower throws at your broom — with human error. Then call the sweepers with <b>1–6</b>.</p>
+      <p>You're the skip at the far end. Set the broom (the line) with <b>← →</b>. Move the glowing weight band up and down the sheet with <b>↑ ↓</b> to show where the stone should stop. Past the back line it becomes takeout weight. Hold Shift for big moves, and pick the turn with <b>Q</b>. <b>P</b> shows the path a perfect throw of your call would take. Press <b>Space</b> and the thrower throws at your broom, with human error (pick how accurate they are on the menu). Right after release they shout how it came out: light or heavy, narrow (inside your broom, it will over-curl) or wide (outside it). Then call the sweepers with <b>1–6</b>.</p>
       <p><b>Space</b> throw · <b>Tab</b> switch sweeper · <b>C</b> camera · <b>P</b> unswept path · <b>R</b> retry · <b>Shift</b> fast-forward · <b>Esc</b> menu<br>Skip drills: <b>1–6</b> make calls.</p>
     </div></div>
     <div class="btns"><button id="help-close">Got it</button></div>

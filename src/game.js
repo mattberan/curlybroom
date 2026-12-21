@@ -74,6 +74,21 @@ export function buildShot(ice, sc) {
 
 function cloneStone(s) { return { ...s }; }
 
+// How accurate the AI thrower is in Call the shot: one standard deviation of weight error
+// (metres of travel) and line error (metres off the broom at the tee).
+export const THROWERS = [
+  { id: 'sharp', n: 'Sharp', w: 0.45, l: 0.07, d: 'Elite: rarely more than a metre out on weight.' },
+  { id: 'club', n: 'Club', w: 1.0, l: 0.16, d: 'Good club thrower: often a bit light or heavy, sometimes off the broom.' },
+  { id: 'rough', n: 'Rough', w: 1.7, l: 0.28, d: 'Having a bad night: big misses on weight and line.' },
+];
+// What the thrower shouts right after release. narrow > 0 = released inside the broom (it will
+// over-curl), < 0 = wide (it won't curl enough).
+export function throwerShout(dw, narrow) {
+  const w = dw < -1.2 ? 'LIGHT!' : dw < -0.4 ? 'A touch light' : dw > 1.2 ? 'HEAVY, sorry!' : dw > 0.4 ? 'A touch heavy' : 'Good weight';
+  const l = narrow > 0.05 ? "I'm narrow" : narrow < -0.05 ? "I'm wide" : 'on the broom';
+  return { text: `${w} — ${l}`, bad: Math.abs(dw) > 0.4 || Math.abs(narrow) > 0.05 };
+}
+
 export class Game {
   constructor(settings) {
     this.setSettings(settings);
@@ -116,9 +131,10 @@ export class Game {
   throwCalled() {
     if (this.state !== 'aim') return;
     const c = this.callAim;
+    const th = THROWERS.find(t => t.id === this.settings.thrower) || THROWERS[1];
     const called = {
-      weight: c.m + gauss() * (0.45 + 0.04 * Math.abs(c.m)),
-      aimX: c.x + gauss() * 0.07,
+      weight: c.m + gauss() * (th.w + 0.04 * Math.abs(c.m)),
+      aimX: c.x + gauss() * th.l,
       rot: Math.max(1, 2.5 + gauss() * 0.35),
       curlSign: c.curlSign,
     };
@@ -128,6 +144,7 @@ export class Game {
     this.sim = new Sim(this.ice, [shot.shooter, ...shot.stones]);
     this.unswept = simulateSolo(this.ice, shot.shooter, null, { path: true, pathEvery: 24 });
     this.thrown = called;
+    this.shout = throwerShout(called.weight - c.m, (called.aimX - c.x) * c.curlSign);
     this.state = 'running';
   }
   // what a perfect delivery of the current call would do (shown with P while aiming)
