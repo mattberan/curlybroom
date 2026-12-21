@@ -18,7 +18,7 @@ export class Audio {
   // fetch the list of recorded takes and decode them (needs the audio context)
   async loadClips() {
     try {
-      const idx = await (await fetch('/voice/index.json', { cache: 'no-store' })).json();
+      const idx = await (await fetch('voice/index.json', { cache: 'no-store' })).json();
       this.files = idx;
       // decode right away at page load (an offline context needs no click), so the very first
       // call of the first throw is already your voice
@@ -27,7 +27,7 @@ export class Audio {
       for (const [id, names] of Object.entries(idx)) {
         clips[id] = [];
         for (const n of names) {
-          try { clips[id].push(await dec.decodeAudioData(await (await fetch('/voice/' + n, { cache: 'no-store' })).arrayBuffer())); } catch { /* skip a bad file */ }
+          try { clips[id].push(await dec.decodeAudioData(await (await fetch('voice/' + n, { cache: 'no-store' })).arrayBuffer())); } catch { /* skip a bad file */ }
         }
       }
       this.clips = clips;

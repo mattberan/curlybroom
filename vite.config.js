@@ -59,7 +59,23 @@ function voice() {
   };
 }
 
+// For the web build: copy the recordings next to the game and write the list the game reads.
+function voiceBuild() {
+  let outDir;
+  return {
+    name: 'curlybroom-voice-build', apply: 'build',
+    configResolved(c) { outDir = path.resolve(c.root, c.build.outDir); },
+    closeBundle() {
+      const idx = list(), dest = path.join(outDir, 'voice');
+      fs.mkdirSync(dest, { recursive: true });
+      for (const names of Object.values(idx)) for (const n of names) fs.copyFileSync(path.join(DIR, n), path.join(dest, n));
+      fs.writeFileSync(path.join(dest, 'index.json'), JSON.stringify(idx));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [voice()],
+  base: './', // works at any address, e.g. mattberan.github.io/curlybroom/
+  plugins: [voice(), voiceBuild()],
   server: { watch: { ignored: ['**/voice/**'] } },
 });

@@ -181,9 +181,14 @@ function openSettings() {
 }
 function changed() { saveSettings(); applySettings(); builder.changed(); if (game.sc && game.state !== 'running') loadScenario(currentSc); }
 $('set-close').onclick = () => { $('settings').classList.add('hidden'); changed(); };
+// recording needs the local game server to save files, so it's only offered when running from Play.command
+if (!import.meta.env.DEV) $('set-voice').classList.add('hidden');
 $('set-voice').onclick = () => { $('settings').classList.add('hidden'); recorder.open(); };
 $('voice-close').onclick = () => { recorder.close(); openSettings(); };
 $('set-reset').onclick = () => { settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULTS }; changed(); openSettings(); };
+
+// phones and tablets: the game needs a keyboard and mouse
+if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) $('nokeys').classList.remove('hidden');
 
 // ---------- keys -------------------------------------------------------------
 input.on(' ', () => {

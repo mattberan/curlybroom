@@ -1,5 +1,7 @@
 # CurlyBroom — curling sweeping simulator
 
+**Play online:** https://mattberan.github.io/curlybroom/ (needs a keyboard and mouse). Every push to `main` republishes it automatically.
+
 **Play:** double-click `Play.command`, or run `npm run dev` and open http://localhost:5179
 
 **Tests:** `npm test` checks the physics against real-world benchmarks (draw time, curl, sweep distance, directional effect, determinism) and runs every drill with the AI crew.

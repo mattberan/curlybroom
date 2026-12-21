@@ -48,7 +48,7 @@ export class VoiceRecorder {
   }
 
   async remove(file) {
-    await fetch('/voice/' + file, { method: 'DELETE' });
+    await fetch('voice/' + file, { method: 'DELETE' });
     await this.audio.loadClips(); this.render();
   }
 
@@ -90,7 +90,7 @@ export class VoiceRecorder {
       const wav = toWav(trim(raw));
       const used = new Set(takes.map(f => +f.match(/-(\d)\.wav$/)[1]));
       const n = [1, 2, 3].find(k => !used.has(k));
-      const r = await fetch(`/voice/${id}-${n}.wav`, { method: 'POST', body: wav });
+      const r = await fetch(`voice/${id}-${n}.wav`, { method: 'POST', body: wav });
       if (!r.ok) throw new Error(await r.text());
       await this.audio.loadClips();
       this.render();
