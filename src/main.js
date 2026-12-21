@@ -74,7 +74,7 @@ function showPrompt() {
     const c = game.callAim; const side = c.x * screenSign(); const wn = weightName(c.m);
     p.innerHTML = `Call the shot — <b>${wn.n}</b> weight, <b>${c.curlSign > 0 ? 'clockwise' : 'counter-clockwise'}</b>
       <small>Broom ${Math.abs(c.x * 100).toFixed(0)} cm ${Math.abs(c.x) < 0.01 ? 'on the centre line' : side > 0 ? 'right of centre' : 'left of centre'} (your view) · curls to your ${c.curlSign * screenSign() > 0 ? 'right' : 'left'}<br>
-      ← → broom (line) · ↑ ↓ weight spot · Q turn · P perfect-throw path · SPACE throw</small>`;
+      A D broom (line) · W S weight spot · Q turn · P perfect-throw path · SPACE throw</small>`;
   } else if (game.state === 'ready') p.innerHTML = game.mode === 'skip'
     ? 'Press <b>SPACE</b> to throw<small>You are the skip — make calls with keys 1–6</small>'
     : `Press <b>SPACE</b> to throw<small>You are ${game.player.name} (${game.player.label}). Tap <b>W</b> to sweep, follow the skip.</small>`;
@@ -190,10 +190,11 @@ input.on('escape', () => {
 });
 const aimKey = (fn) => () => { if (game.state === 'aim') { fn(game.callAim); showPrompt(); } };
 const big = () => input.shift ? 0.2 : 0.05;
-input.on('arrowleft', aimKey(c => { c.x = Math.max(-2.2, Math.min(2.2, c.x - big() * screenSign())); }));
-input.on('arrowright', aimKey(c => { c.x = Math.max(-2.2, Math.min(2.2, c.x + big() * screenSign())); }));
-input.on('arrowup', aimKey(c => { c.m = stepWeight(c.m, -1, input.shift); }));
-input.on('arrowdown', aimKey(c => { c.m = stepWeight(c.m, +1, input.shift); }));
+// calling the shot: A / D move the broom (line), W / S move the weight spot
+input.on('a', aimKey(c => { c.x = Math.max(-2.2, Math.min(2.2, c.x - big() * screenSign())); }));
+input.on('d', aimKey(c => { c.x = Math.max(-2.2, Math.min(2.2, c.x + big() * screenSign())); }));
+input.on('w', aimKey(c => { c.m = stepWeight(c.m, -1, input.shift); }));
+input.on('s', aimKey(c => { c.m = stepWeight(c.m, +1, input.shift); }));
 input.on('q', aimKey(c => { c.curlSign *= -1; }));
 input.on('tab', () => { if (game.mode === 'sweep') { game.setPlayer(game.partner.id); showPrompt(); } });
 input.on('c', () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length]; });
@@ -278,7 +279,10 @@ function poseFigures(dt) {
     }
     const idle = p < 0.05;
     if (idle) padAt = [pos[0] - side * 0.28, pos[1] + 0.45];
-    f.pose({ pos, speed, padAt, padYaw, lean: idle ? 0.05 : p, lift: idle ? 0.04 : 0, dt, celebrate: party });
+    // a stone right ahead: no room to sweep between them, so the broom comes up beside the stone
+    const up = running && game.blocked;
+    if (up) { padAt = [sx + side * 0.36, sy + 0.05]; padYaw = Math.PI / 2; }
+    f.pose({ pos, speed, padAt, padYaw, lean: idle || up ? 0.05 : p, lift: up ? 0.3 : idle ? 0.04 : 0, dt, celebrate: party });
     f.ring.material.opacity = !s.ai && game.mode === 'sweep' ? 0.8 : 0;
   }
   // skip: holds the broom at the aim point until the stone is past the far hog line
@@ -348,6 +352,7 @@ function hud() {
     const want = (c.plan || []).find(p => p.id === me.id);
     const cue = $('me-cue');
     if (game.state !== 'running') { cue.textContent = ''; }
+    else if (game.blocked) { cue.textContent = 'Stone ahead — brooms up!'; cue.className = 'ok'; }
     else if (want) {
       const ws = want.angle * screenSign();
       const angOk = Math.abs(me.angle - want.angle) < 22 || me.mode === 'channel' && want.angle === 0;

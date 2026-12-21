@@ -46,7 +46,7 @@ OFF · SWEEP! (both) · "<name>! CURL!" (primary sweeps 45° toward the curl) ·
 The menu has an overhead view of the house from the thrower's end. You click the target, then the skip's broom (where the thrower aims; you usually aim outside the target and let it curl in). Drag anything to move it. Turn is a switch, and weight (light ↔ heavy relative to the target) and spin are sliders. The unswept path is drawn live, including what it hits, and a dotted ring shows the perfect broom. The challenges are Open ice, Button, Block, Sneak around, Takeout, Freeze and Full house; each places stones relative to the target and the line. The classic drills are presets that load into the builder. Every built throw is deterministic.
 
 ## Call the shot (skip mode)
-The skip sets the line with the broom (← →) and shows weight by moving a glowing band up and down the sheet to the spot where the stone should stop (↑ ↓). Past the back line, the band steps through the takeout weights: hack, control, normal and peel. The AI thrower delivers the call with human error. P shows the path a perfect delivery of the call would take.
+The skip sets the line with the broom (A D) and shows weight by moving a glowing band up and down the sheet to the spot where the stone should stop (W S). Past the back line, the band steps through the takeout weights: hack, control, normal and peel. The AI thrower delivers the call with human error. P shows the path a perfect delivery of the call would take.
 
 ## Scenario system
 Each scenario is a JSON file containing: stones already on the sheet, the throw (release speed, line, spin), the ice profile, the target, and the AI skip's call logic.
@@ -82,3 +82,7 @@ Realistic sheet: pebbled, reflective ice, painted house rings, granite stones, a
 
 ## Open questions
 - ~~Name~~ → **CurlyBroom** (decided 2026-12-04).
+
+## Brooms up near other stones
+
+Sweepers can't sweep between two stones that are almost touching. When another stone sits just ahead of the moving stone (within about 0.35 m of the gap and overlapping its line), all sweeping stops and the sweepers lift their brooms beside the stone. In sweep mode the player isn't marked down for this.

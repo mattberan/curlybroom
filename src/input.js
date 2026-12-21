@@ -33,10 +33,14 @@ export class Input {
     if (k === 'tab') e.preventDefault();
     if (k === 'w' && down && !e.repeat) this.taps.push(performance.now());
     if (k === 's') this.lift = down;
-    if (!down || (e.repeat && !k.startsWith('arrow'))) return;
-    if (k === 'a') this.angle = this.angle > 22 ? 0 : -45;
-    if (k === 'd') this.angle = this.angle < -22 ? 0 : 45;
-    if (k === 'f') this.mode = this.mode === 'perp' ? 'channel' : 'perp';
+    if (!down) return;
+    if (!e.repeat) {
+      if (k === 'a') this.angle = this.angle > 22 ? 0 : -45;
+      if (k === 'd') this.angle = this.angle < -22 ? 0 : 45;
+      if (k === 'f') this.mode = this.mode === 'perp' ? 'channel' : 'perp';
+    }
+    // held W/A/S/D and arrows auto-repeat their handlers (moving the skip's broom); other keys don't
+    if (e.repeat && !k.startsWith('arrow') && !'wasd'.includes(k)) return;
     const h = this.handlers[k] || this.handlers[e.code];
     if (h) { e.preventDefault(); h(e); }
   }

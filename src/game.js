@@ -216,6 +216,19 @@ export class Game {
     }
   }
 
+  // Is another stone close in front of the moving one: overlapping its line, with a gap of
+  // less than ~0.35 m (about a broom head plus a stroke)?
+  stoneAhead(sh) {
+    const v = Math.hypot(sh.vx, sh.vy); if (v < 1e-6) return false;
+    const ux = sh.vx / v, uy = sh.vy / v, R = SHEET.stoneR;
+    return this.sim.stones.some(o => {
+      if (o === sh || !o.active) return false;
+      const rx = o.x - sh.x, ry = o.y - sh.y;
+      const along = rx * ux + ry * uy, across = Math.abs(rx * uy - ry * ux);
+      return along > 0 && along < 2 * R + 0.35 && across < 2 * R + 0.1;
+    });
+  }
+
   // Skip mode: the player issues calls directly
   playerCall(key) {
     const o = this.options().find(o => o.key === key);
@@ -233,6 +246,8 @@ export class Game {
       this.skipThink();
     }
     const live = sh && sh.active && sh.moving && !sh.touched;
+    // a stone just ahead leaves no room for a broom between the two: everyone lifts
+    this.blocked = live && this.stoneAhead(sh);
     for (const s of this.sweepers) {
       if (!s.ai && this.mode === 'sweep') {
         s.pressure = input.pressure; s.angle = input.angle; s.mode = input.mode;
@@ -245,7 +260,7 @@ export class Game {
       if (!live) s.pressure = Math.max(0, s.pressure - DT * 3);
       // fatigue: hard sweeping drains stamina; resting recovers it
       s.stamina = Math.min(1, Math.max(0, s.stamina - DT * (s.pressure ** 2) * 0.045 + DT * (s.pressure < 0.15 ? 0.08 : 0)));
-      s.effort = live ? (s.pressure ** 1.5) * (0.45 + 0.55 * s.stamina) : 0;
+      s.effort = live && !this.blocked ? (s.pressure ** 1.5) * (0.45 + 0.55 * s.stamina) : 0;
     }
     const forces = sweepForces(this.ice, this.sweepers.map(s => ({ effort: s.effort, angle: s.angle, mode: s.mode })));
     sim.step(forces);
@@ -256,7 +271,7 @@ export class Game {
       // compliance: did the player's sweeper do what the skip asked?
       if (this.mode === 'sweep') {
         const want = (this.call.plan || []).find(q => q.id === p.id);
-        const ok = want ? (p.pressure > 0.45 && Math.abs(p.angle - want.angle) < 22) : p.pressure < 0.2;
+        const ok = this.blocked || (want ? (p.pressure > 0.45 && Math.abs(p.angle - want.angle) < 22) : p.pressure < 0.2);
         this.compliance.total++; if (ok) this.compliance.good++;
       }
     }
