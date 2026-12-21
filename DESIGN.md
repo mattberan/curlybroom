@@ -12,7 +12,7 @@ A training simulator for **curling sweeping**. It's not a scored game: you pract
 
 ## Modes
 - **Sweep drills:** an AI skip calls ("Sweep!", "Off!", "Curl!", "Straight!"). You sweep, and an AI partner sweeper follows the same calls.
-- **Skip drills:** you call line and weight, and the AI sweepers follow your calls. Teaches reading the stone from the house.
+- **Skip:** you call the shot (broom, weight, turn) on the ice, then call the AI sweepers. Teaches reading the stone from the house. (v0.7 merged the old Skip drills and Call the shot modes into this one.)
 - **Teaching mode** (toggle, works in both): exaggeration slider, slow motion, heat/friction overlay, predicted path, unswept ghost.
 
 ## Controls (sweeping)
@@ -45,8 +45,12 @@ OFF · SWEEP! (both) · "<name>! CURL!" (primary sweeps 45° toward the curl) ·
 ## Shot builder (the menu)
 The menu has an overhead view of the house from the thrower's end. You click the target, then the skip's broom (where the thrower aims; you usually aim outside the target and let it curl in). Drag anything to move it. Turn is a switch, and weight (light ↔ heavy relative to the target) and spin are sliders. The unswept path is drawn live, including what it hits, and a dotted ring shows the perfect broom. The challenges are Open ice, Button, Block, Sneak around, Takeout, Freeze and Full house; each places stones relative to the target and the line. The classic drills are presets that load into the builder. Every built throw is deterministic.
 
-## Call the shot (skip mode)
-The skip sets the line with the broom (A D) and shows weight by moving a glowing band up and down the sheet to the spot where the stone should stop (W S). Past the back line, the band steps through the takeout weights: hack, control, normal and peel. The AI thrower delivers the call with human error. P shows the path a perfect delivery of the call would take.
+## Skip mode: calling the shot
+The skip sets the line with the broom (A D) and shows weight by moving a glowing band up and down the sheet to the spot where the stone should stop (W S). Past the back line, the band steps through the takeout weights: hack, control, normal and peel. Q flips the turn.
+
+- **The starting call is never right.** It begins 25–50 cm off the broom and 0.6–1.5 m off on weight (or a different takeout weight). Retrying the same shot keeps your call.
+- **Sweep range, not a path.** While calling, a translucent cyan area shows where a good delivery of the call can go: one edge is nobody sweeping, the other is both sweepers hard the whole way. P hides it. Nothing is shown once the stone is thrown, and there is no unswept-path overlay anywhere in the game.
+- **The thrower.** *Scripted*: the builder's throw becomes the thrower's mistake (its weight error and its line relative to the perfect broom), applied around whatever you call, so presets keep their meaning and every attempt is the same. *Human*: a fresh small random miss each throw.
 
 ## Scenario system
 Each scenario is a JSON file containing: stones already on the sheet, the throw (release speed, line, spin), the ice profile, the target, and the AI skip's call logic.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+const BAND_N = 160;
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SHEET } from '../physics.js';
 import { Figure } from './simplefigure.js';
@@ -145,7 +146,29 @@ export class World {
     };
     this.trailPts = mkPts(0xd1202f, 0.09, 0.95);
     this.ghostPts = mkPts(0x9aa3b5, 0.08, 0.8);
-    this.predPts = mkPts(0x40e0ff, 0.06, 0.7);
+    // the skip's sweep range: a translucent area between the unswept and hard-swept paths
+    this.bandLo = mkPts(0x40e0ff, 0.06, 0.8);
+    this.bandHi = mkPts(0x40e0ff, 0.06, 0.8);
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 2 * BAND_N), 3));
+    const idx = []; for (let i = 0; i < BAND_N - 1; i++) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    bg.setIndex(idx);
+    this.bandMesh = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: 0x40e0ff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+    this.bandMesh.visible = false; this.bandMesh.renderOrder = 2; this.scene.add(this.bandMesh);
+  }
+
+  // band: { lo, hi } sim paths, or null to hide. The two edges are paired by fraction of
+  // their length, so the area fans out from the release to the spread of stopping spots.
+  setBand(band) {
+    if (!band) { this.bandMesh.visible = false; this.setPoints(this.bandLo, null); this.setPoints(this.bandHi, null); return; }
+    const { lo, hi } = band;
+    this.setPoints(this.bandLo, lo); this.setPoints(this.bandHi, hi);
+    const a = this.bandMesh.geometry.attributes.position;
+    const at = (p, f) => { const k = f * (p.length - 1), i = Math.min(p.length - 2, Math.floor(k)), t = k - i; return [p[i][0] + (p[i + 1][0] - p[i][0]) * t, p[i][1] + (p[i + 1][1] - p[i][1]) * t]; };
+    for (let i = 0; i < BAND_N; i++) {
+      const f = i / (BAND_N - 1), l = at(lo, f), h = at(hi, f);
+      a.array.set([l[0], 0.005, -l[1], h[0], 0.005, -h[1]], i * 6);
+    }
+    a.needsUpdate = true; this.bandMesh.geometry.computeBoundingSphere(); this.bandMesh.visible = true;
   }
 
   // y: sim y of the band; tapX: where the skip's broom taps; label/sub: text; hot: takeout weight

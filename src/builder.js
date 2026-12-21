@@ -56,7 +56,7 @@ export class Builder {
   toSim(px, py) { return { x: (px - this.cv.width / 2) / this.scale, y: VIEW.top - py / this.scale }; }
   hit(p) {
     const near = (q, r) => Math.hypot(q.x - p.x, q.y - p.y) < r;
-    if (near(this.s.broom, 0.25)) return { kind: 'broom' };
+    if (!this.bare && near(this.s.broom, 0.25)) return { kind: 'broom' };
     const i = this.s.stones.findIndex(st => near(st, R + 0.05));
     if (i >= 0) return { kind: 'stone', i };
     if (near(this.s.target, 0.25)) return { kind: 'target' };
@@ -70,7 +70,7 @@ export class Builder {
     if (kind === 'target') {
       this.s.target = { x, y: r2(Math.max(VIEW.bot + 0.5, Math.min(SHEET.backY, p.y))) };
       this.autoBroom(); this.custom();
-      if (!dragging) this.placing = 'broom';
+      if (!dragging && !this.bare) this.placing = 'broom';
       if (!dragging) this.applyChallenge();
     } else {
       this.s.broom = { x, y: r2(Math.max(T - 6, Math.min(SHEET.backY + 0.3, p.y))) };
@@ -201,25 +201,32 @@ export class Builder {
     g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), chh); g.moveTo(0, Y(T)); g.lineTo(cw, Y(T)); g.moveTo(0, Y(SHEET.backY)); g.lineTo(cw, Y(SHEET.backY)); g.stroke();
     g.strokeStyle = '#c8202f'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(cw, Y(SHEET.hogFar)); g.stroke();
     g.fillStyle = '#7a8aa8'; g.font = '600 11px system-ui'; g.fillText('HOG LINE', 6, Y(SHEET.hogFar) - 5);
+    // Skip mode with a human thrower: you call the shot on the ice, so the menu shows only the
+    // target and the stones: no broom, no perfect-broom hint, no path.
+    const bare = this.bare;
     // where a perfect broom would be (faint hint)
-    const pbx = this.perfectBroomX();
+    const pbx = bare ? 0 : this.perfectBroomX();
+    if (!bare) {
     g.setLineDash([4, 4]); g.strokeStyle = 'rgba(29,63,143,.45)'; g.lineWidth = 1.5; g.beginPath(); g.arc(X(pbx), Y(T), 0.17 * sc, 0, 7); g.stroke(); g.setLineDash([]);
     // line of delivery: release -> broom
     g.strokeStyle = 'rgba(29,63,143,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(this.aimX), Y(T)); g.stroke();
+    }
     // target
     g.fillStyle = 'rgba(17,184,100,.3)'; g.strokeStyle = '#11b864'; g.lineWidth = 2.5; g.beginPath(); g.arc(X(s.target.x), Y(s.target.y), 0.25 * sc, 0, 7); g.fill(); g.stroke();
     // stones (as placed; faded copies where the unswept throw leaves them)
     const stone = (x, y, team, a) => { g.globalAlpha = a; g.fillStyle = '#6b6f78'; g.beginPath(); g.arc(X(x), Y(y), R * sc, 0, 7); g.fill(); g.fillStyle = team === 'red' ? '#d1202f' : '#f2c81c'; g.beginPath(); g.arc(X(x), Y(y), R * sc * 0.62, 0, 7); g.fill(); g.globalAlpha = 1; };
     s.stones.forEach(o => stone(o.x, o.y, o.team, 1));
     const pv = this.preview;
-    if (pv) {
+    if (pv && !bare) {
       pv.stones.forEach((o, i) => { const a = s.stones[i]; if (a && Math.hypot(a.x - o.x, a.y - o.y) > 0.03 && o.active) stone(o.x, o.y, o.team, 0.35); });
       pv.path.forEach(([x, y], i) => { g.fillStyle = pv.touchAt >= 0 && i >= pv.touchAt ? 'rgba(230,60,60,.9)' : 'rgba(0,150,210,.85)'; g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 7); g.fill(); });
       if (pv.rest.active) stone(pv.rest.x, pv.rest.y, 'red', 0.45);
     }
     // the skip's broom
+    if (!bare) {
     g.fillStyle = '#1d3f8f'; g.save(); g.translate(X(s.broom.x), Y(s.broom.y)); g.fillRect(-0.13 * sc, -0.045 * sc, 0.26 * sc, 0.09 * sc);
     g.strokeStyle = '#f2c81c'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 0.19 * sc, 0, 7); g.stroke(); g.restore();
+    }
     // turn arrow near the release
     g.fillStyle = '#1b2a4a'; g.font = '800 13px system-ui'; g.textAlign = 'center';
     g.fillText(s.curlSign > 0 ? '⟳ curls right' : '⟲ curls left', cw / 2, chh - 26); g.textAlign = 'left';

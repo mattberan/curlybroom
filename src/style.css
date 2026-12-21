@@ -104,11 +104,13 @@ button.go:hover { background: #6dffb7; }
 .chips button.on { background: var(--acc); color: #04220f; }
 .chips.pre button { font-size: 12px; font-weight: 700; }
 .chd { font-size: 12px; opacity: .75; margin-top: 6px; min-height: 16px; }
-.mode-call .throw-only { display: none !important; }
-.call-only { display: none; } .mode-call .call-only { display: block; }
+.skip-only { display: none; } .mode-skip .skip-only { display: block; }
+.mode-skip.thrower-human .throw-only { display: none !important; }
+.human-only { display: none; } .mode-skip.thrower-human .human-only { display: block; }
 .breset { font-size: 12px; padding: 5px 10px; margin-left: 6px; vertical-align: top; margin-top: 4px; }
 #menu .card { position: relative; }
 .topbtns { position: absolute; top: 22px; right: 26px; display: flex; gap: 8px; }
 .topbtns button.icon { width: 34px; height: 34px; padding: 0; border-radius: 50%; background: transparent; border: 1px solid rgba(160,200,255,.25);
   font-size: 16px; opacity: .55; display: grid; place-items: center; }
 .topbtns button.icon:hover { opacity: 1; background: rgba(255,255,255,.08); }
+.mode-skip #b-result { display: none; }

@@ -78,7 +78,8 @@ export class Game {
   constructor(settings) {
     this.setSettings(settings);
     this.playerId = 'L';
-    this.mode = 'sweep'; // 'sweep' (AI skip calls) | 'skip' (you call)
+    this.mode = 'sweep'; // 'sweep' (AI skip calls, you sweep) | 'skip' (you call the shot and the sweeping)
+    this.thrower = 'scripted'; // skip mode: 'scripted' | 'human'
   }
   setSettings(settings) { this.settings = settings; this.ice = makeIce(settings); }
 
@@ -103,23 +104,46 @@ export class Game {
     this.compliance = { good: 0, total: 0 };
     this.result = null;
     this.success = false;
-    if (this.mode === 'call') {
-      // the skip sets the broom and calls weight + turn before the throw
+    if (this.mode === 'skip') {
+      // You're the skip: set the broom, weight and turn before the throw.
       this.state = 'aim';
-      const m = sc.kind === 'hit' ? 18 : Math.round((sc.target.y - SHEET.teeY) / 0.15) * 0.15;
-      this.callAim = { x: sc.target.x + (sc.curlSign || 1) * -0.9, m, curlSign: sc.curlSign || 1 };
-      this.preview = null;
+      const cs = sc.curlSign || 1, hit = sc.kind === 'hit';
+      const aimStone = sc.aimAt ? shot.stones.find(s => s.id === sc.aimAt) : null;
+      // the perfect call for this shot, and the thrower's built-in mistake relative to it
+      const pm = hit ? shot.weight : sc.target.y - SHEET.teeY;
+      const px = solveAim(this.ice, { target: aimStone ? { x: aimStone.x, y: aimStone.y } : sc.target, weight: pm, rot: 2.5, curlSign: cs, hit: hit || !!aimStone });
+      this.perfect = { x: px, m: pm, curlSign: cs };
+      this.miss = { w: shot.weight - pm, x: (shot.aimX - px) * shot.curlSign, rot: shot.rot };
+      // A new shot starts with a rough call, never the right one: the broom 25-50 cm off and
+      // the weight 0.6-1.5 m out (or a different takeout weight). Retrying keeps your call.
+      if (!this.callAim || this.callFor !== sc.id) {
+        const r = (a, b) => a + Math.random() * (b - a), sgn = () => (Math.random() < 0.5 ? -1 : 1);
+        let m;
+        if (pm > BACK_M + 0.01) { const o = TAKEOUTS.filter(t => Math.abs(t.m - pm) > 0.5); m = o[Math.floor(Math.random() * o.length)].m; }
+        else m = Math.max(MIN_M, Math.min(BACK_M, Math.round((pm + sgn() * r(0.6, 1.5)) / 0.15) * 0.15));
+        const x = Math.max(-2.2, Math.min(2.2, Math.round((px + sgn() * r(0.25, 0.5)) / 0.05) * 0.05));
+        this.callAim = { x, m, curlSign: cs };
+        this.callFor = sc.id;
+      }
+      this.band = null;
     }
   }
 
-  // Call-the-shot: the AI thrower throws at your broom, with your weight and turn — plus human error.
+  // The thrower throws at your broom with your weight and turn.
+  //  scripted: they make the drill's built-in mistake (same every attempt), around your call
+  //  human:    a fresh random small mistake every throw
   throwCalled() {
     if (this.state !== 'aim') return;
     const c = this.callAim;
-    const called = {
+    const called = this.thrower === 'human' ? {
       weight: c.m + gauss() * (0.45 + 0.04 * Math.abs(c.m)),
       aimX: c.x + gauss() * 0.07,
       rot: Math.max(1, 2.5 + gauss() * 0.35),
+      curlSign: c.curlSign,
+    } : {
+      weight: c.m + this.miss.w,
+      aimX: c.x + this.miss.x * c.curlSign,
+      rot: this.miss.rot,
       curlSign: c.curlSign,
     };
     const sc = { ...this.sc, called };
@@ -130,14 +154,17 @@ export class Game {
     this.thrown = called;
     this.state = 'running';
   }
-  // what a perfect delivery of the current call would do (shown with P while aiming)
-  aimPreview() {
+  // The skip's read of the current call: everywhere a good delivery of it can go, from nobody
+  // sweeping (shortest, most curl) to both sweeping hard all the way (furthest, straightest).
+  aimBand() {
     const c = this.callAim, key = `${c.x}|${c.m}|${c.curlSign}`;
-    if (this.preview?.key !== key) {
+    if (this.band?.key !== key) {
       const th = makeThrow(this.ice, { aimX: c.x, weight: c.m, rot: 2.5, curlSign: c.curlSign });
-      this.preview = { key, path: simulateSolo(this.ice, th, null, { path: true, pathEvery: 24 }).path };
+      const hard = sweepForces(this.ice, [{ effort: 0.8, angle: 0, mode: 'perp' }, { effort: 0.8, angle: 0, mode: 'perp' }]);
+      const opts = { path: true, pathEvery: 24, maxT: 40 };
+      this.band = { key, lo: simulateSolo(this.ice, th, null, opts).path, hi: simulateSolo(this.ice, th, () => hard, opts).path };
     }
-    return this.preview.path;
+    return this.band;
   }
   reset() { this.load(this.sc); }
 

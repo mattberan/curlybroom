@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id);
 const T = SHEET.teeY, R = SHEET.stoneR;
 
 // ---------- settings --------------------------------------------------------
-const UI_DEFAULTS = { showPred: false, voice: true, sound: true };
+const UI_DEFAULTS = { showBand: true, voice: true, sound: true, thrower: 'scripted' };
 let settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULTS, ...JSON.parse(localStorage.getItem('hh-settings') || '{}') };
 const saveSettings = () => localStorage.setItem('hh-settings', JSON.stringify(settings));
 
@@ -28,7 +28,7 @@ const SETTINGS_UI = [
   { k: 'exaggerate', label: 'Exaggerate sweeping', unit: '×', min: 1, max: 4, step: 0.1, note: 'Only in teaching mode.' },
   { k: 'slowmo', label: 'Time scale', unit: '×', min: 0.25, max: 1, step: 0.05, note: 'Only in teaching mode.' },
   { head: 'Display & sound' },
-  { k: 'showPred', label: 'Show unswept path', toggle: true, note: 'Cyan dots: where the stone goes if nobody sweeps. Toggle in-game with P.' },
+  { k: 'showBand', label: 'Show sweep range while calling', toggle: true, note: 'Skip mode: the cyan area between no sweeping and hard sweeping for your call. Toggle in-game with P.' },
   { k: 'voice', label: 'Spoken skip calls', toggle: true },
   { k: 'sound', label: 'Sound effects', toggle: true },
 ];
@@ -74,7 +74,7 @@ function showPrompt() {
     const c = game.callAim; const side = c.x * screenSign(); const wn = weightName(c.m);
     p.innerHTML = `Call the shot — <b>${wn.n}</b> weight, <b>${c.curlSign > 0 ? 'clockwise' : 'counter-clockwise'}</b>
       <small>Broom ${Math.abs(c.x * 100).toFixed(0)} cm ${Math.abs(c.x) < 0.01 ? 'on the centre line' : side > 0 ? 'right of centre' : 'left of centre'} (your view) · curls to your ${c.curlSign * screenSign() > 0 ? 'right' : 'left'}<br>
-      A D broom (line) · W S weight spot · Q turn · P perfect-throw path · SPACE throw</small>`;
+      A D broom (line) · W S weight spot · Q turn · P sweep range · SPACE throw</small>`;
   } else if (game.state === 'ready') p.innerHTML = game.mode === 'skip'
     ? 'Press <b>SPACE</b> to throw<small>You are the skip — make calls with keys 1–6</small>'
     : `Press <b>SPACE</b> to throw<small>You are ${game.player.name} (${game.player.label}). Tap <b>W</b> to sweep, follow the skip.</small>`;
@@ -86,7 +86,15 @@ function buildMenu() {
   const seg = (id, cb) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
     $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v);
   });
-  seg('opt-mode', v => { game.mode = v; $('opt-me-wrap').classList.toggle('hidden', v !== 'sweep'); $('menu').classList.toggle('mode-call', v === 'call'); });
+  seg('opt-mode', v => { game.mode = v; $('opt-me-wrap').classList.toggle('hidden', v !== 'sweep'); $('menu').classList.toggle('mode-skip', v === 'skip'); syncThrower(); });
+  const syncThrower = () => {
+    game.thrower = settings.thrower;
+    builder.bare = game.mode === 'skip' && settings.thrower === 'human'; builder.draw();
+    $('menu').classList.toggle('thrower-human', settings.thrower === 'human');
+    $('b-thrower').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.thrower));
+  };
+  seg('b-thrower', v => { settings.thrower = v; saveSettings(); syncThrower(); });
+  syncThrower();
   seg('opt-me', v => { game.setPlayer(v); });
   seg('b-placing', v => { builder.placing = v; });
   seg('b-turn', v => builder.set('curlSign', +v));
@@ -198,7 +206,7 @@ input.on('s', aimKey(c => { c.m = stepWeight(c.m, +1, input.shift); }));
 input.on('q', aimKey(c => { c.curlSign *= -1; }));
 input.on('tab', () => { if (game.mode === 'sweep') { game.setPlayer(game.partner.id); showPrompt(); } });
 input.on('c', () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length]; });
-input.on('p', () => { settings.showPred = !settings.showPred; saveSettings(); });
+input.on('p', () => { settings.showBand = !settings.showBand; saveSettings(); });
 ['OFF', 'HARD', 'CURL', 'STRAIGHT', 'CURL_HARD', 'STRAIGHT_HARD'].forEach((k, i) =>
   input.on(String(i + 1), () => { if (game.mode !== 'sweep' && game.state === 'running') game.playerCall(k); }));
 // Shift = fast-forward, but only when pressed while a stone is already moving. Shift is also the
@@ -371,8 +379,8 @@ function hud() {
   $('st-d').textContent = sh && sh.active ? Math.hypot(sh.x - game.sc.target.x, sh.y - game.sc.target.y).toFixed(2) + ' m' : '—';
   $('st-cam').textContent = camMode === 'auto' ? `auto (${resolvedCam})` : camMode;
   $('keys').innerHTML = game.mode === 'sweep'
-    ? '<b>W</b> tap = weight · <b>S</b> lift · <b>mouse</b> angle · <b>A</b>/<b>D</b> ±45° · <b>F</b> broom long-ways<br><b>Tab</b> switch sweeper · <b>C</b> camera · <b>P</b> path · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu'
-    : '<b>1–6</b> calls · <b>C</b> camera · <b>P</b> path · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu';
+    ? '<b>W</b> tap = weight · <b>S</b> lift · <b>mouse</b> angle · <b>A</b>/<b>D</b> ±45° · <b>F</b> broom long-ways<br><b>Tab</b> switch sweeper · <b>C</b> camera · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu'
+    : '<b>1–6</b> calls · <b>C</b> camera · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu';
   // name tags over sweepers
   const names = $('names'); let html = '';
   for (const s of game.sweepers) {
@@ -420,7 +428,11 @@ function drawMini() {
   g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), Hd); g.moveTo(0, Y(T)); g.lineTo(Wd, Y(T)); g.moveTo(0, Y(SHEET.backY)); g.lineTo(Wd, Y(SHEET.backY)); g.stroke();
   g.strokeStyle = '#c8202f'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(Wd, Y(SHEET.hogFar)); g.stroke();
   const dots = (arr, col, rad) => { g.fillStyle = col; for (const [x, y] of arr || []) if (y > bot - 1) { g.beginPath(); g.arc(X(x), Y(y), rad, 0, 7); g.fill(); } };
-  if (settings.showPred || settings.teaching) dots(game.state === 'aim' ? game.aimPreview() : game.unswept.path, 'rgba(0,170,220,.7)', 1.5);
+  if (bandOn()) {
+    const b = game.aimBand(); g.fillStyle = 'rgba(64,200,240,.3)'; g.beginPath();
+    [...b.lo, ...[...b.hi].reverse()].forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.fill();
+    dots(b.lo, 'rgba(0,170,220,.8)', 1.3); dots(b.hi, 'rgba(0,170,220,.8)', 1.3);
+  }
   dots(game.ghost, 'rgba(110,120,140,.6)', 1.8);
   dots(game.trail, '#c8202f', 2);
   const tg = game.sc.target;
@@ -474,7 +486,7 @@ function showResults() {
   if (r.compliance != null && game.mode === 'sweep') lines.push(`You were on the skip's call <b>${Math.round(r.compliance * 100)}%</b> of the time.`);
   if (settings.teaching) lines.push('<i>Teaching mode was on — effects were exaggerated.</i>');
   if (r.success) head = '🎉 In the green! ' + (sc.kind === 'hit' ? '— takeout made' : '');
-  if (game.mode === 'call' && game.thrown) {
+  if (game.mode === 'skip' && game.thrown) {
     const t = game.thrown, cm = game.callAim.m;
     lines.unshift(`You called <b>${weightName(cm).n}</b> weight; the thrower delivered ${Math.abs(t.weight - cm).toFixed(1)} m ${t.weight < cm ? 'light' : 'heavy'} and ${Math.abs((t.aimX - game.callAim.x) * 100).toFixed(0)} cm off your broom.`);
   }
@@ -506,6 +518,9 @@ function drawTimeline() {
   g.fillText('weight', 2, 16); g.fillText(`${tMax.toFixed(0)} s`, W - 30, H - 6); g.fillText('0', 26, H - 6);
 }
 
+// the sweep range shows only while you're calling the shot, never once the stone is thrown
+const bandOn = () => game.state === 'aim' && settings.showBand !== false;
+
 // ---------- main loop -------------------------------------------------------------
 let acc = 0, last = performance.now(), fadeAcc = 0, prevEvents = 0;
 function frame(now) {
@@ -533,8 +548,7 @@ function frame(now) {
     updateCamera(dt);
     world.setPoints(world.trailPts, game.trail);
     world.setPoints(world.ghostPts, game.ghost);
-    const showP = settings.showPred || settings.teaching;
-    world.setPoints(world.predPts, !showP ? null : game.state === 'aim' ? game.aimPreview() : game.unswept.path);
+    world.setBand(bandOn() ? game.aimBand() : null);
     const sh = game.sim.shooter;
     audio.update(sh && sh.active ? Math.hypot(sh.vx, sh.vy) : 0, game.state === 'running' ? game.sweepers : [], now / 1000);
     hud();
