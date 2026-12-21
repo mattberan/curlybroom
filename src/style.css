@@ -114,3 +114,14 @@ button.go:hover { background: #6dffb7; }
   font-size: 16px; opacity: .55; display: grid; place-items: center; }
 .topbtns button.icon:hover { opacity: 1; background: rgba(255,255,255,.08); }
 .mode-skip #b-result { display: none; }
+#voice .sub { font-size: 13px; line-height: 1.45; }
+.vrow { display: grid; grid-template-columns: 200px 1fr auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid rgba(150,190,255,.15); }
+.vtxt b { display: block; font-size: 16px; } .vtxt span { font-size: 11px; opacity: .65; }
+.vtakes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; } .vtakes i { opacity: .5; }
+.vtake { display: inline-flex; border: 1px solid rgba(160,200,255,.35); border-radius: 99px; overflow: hidden; }
+.vtake button { border: 0; border-radius: 0; padding: 4px 9px; font-size: 12px; background: rgba(255,255,255,.06); }
+.vtake .vdel { opacity: .6; } .vtake .vdel:hover { opacity: 1; background: #a8323c; }
+.vrec { min-width: 104px; } .vrec.on { background: var(--red); } .vrec:disabled { opacity: .35; cursor: default; }
+.vmeter { width: 140px; height: 8px; background: rgba(0,0,0,.35); border-radius: 4px; overflow: hidden; }
+.vmeter div { height: 100%; width: 0; background: linear-gradient(90deg, #33ff99, #ffe14a 70%, #ff6b4a); }
+.vmsg { min-height: 20px; font-size: 13px; margin-top: 10px; color: var(--acc); } .vmsg.bad { color: #ff9a6b; }

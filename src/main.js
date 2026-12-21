@@ -7,6 +7,7 @@ const PRESETS = SCENARIOS;
 import { World } from './render/world.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
+import { VoiceRecorder } from './voice.js';
 
 const $ = id => document.getElementById(id);
 const T = SHEET.teeY, R = SHEET.stoneR;
@@ -37,6 +38,7 @@ const SETTINGS_UI = [
 const world = new World($('gl'));
 const input = new Input();
 const audio = new Audio();
+const recorder = new VoiceRecorder(audio);
 const game = new Game(settings);
 let currentSc = null;
 let camMode = 'auto';
@@ -179,6 +181,8 @@ function openSettings() {
 }
 function changed() { saveSettings(); applySettings(); builder.changed(); if (game.sc && game.state !== 'running') loadScenario(currentSc); }
 $('set-close').onclick = () => { $('settings').classList.add('hidden'); changed(); };
+$('set-voice').onclick = () => { $('settings').classList.add('hidden'); recorder.open(); };
+$('voice-close').onclick = () => { recorder.close(); openSettings(); };
 $('set-reset').onclick = () => { settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULTS }; changed(); openSettings(); };
 
 // ---------- keys -------------------------------------------------------------
@@ -192,6 +196,7 @@ input.on(' ', () => {
 input.on('r', retry);
 input.on('n', () => { if (game.state === 'done') next(); });
 input.on('escape', () => {
+  if (!$('voice').classList.contains('hidden')) { recorder.close(); return openSettings(); }
   if (!$('settings').classList.contains('hidden')) return $('settings').classList.add('hidden');
   if (!$('help').classList.contains('hidden')) return $('help').classList.add('hidden');
   if ($('menu').classList.contains('hidden')) openMenu(); else if (game.sc) { $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); paused = false; }
@@ -311,6 +316,12 @@ function poseFigures(dt) {
   k.pose({ pos: [bx, by], speed: 0, padAt: pad, padYaw: 0, lean: holding ? 0.35 : 0.1, dt, celebrate: party, crouch: holding ? 0.12 : 0 });
 }
 
+// which recorded phrase goes with a skip call
+function clipId(c) {
+  const who = SWEEPERS.find(s => s.id === c.primary)?.name.toLowerCase();
+  return { OFF: 'off', HARD: 'sweep', CURL: `${who}-curl`, STRAIGHT: `${who}-straight`, CURL_HARD: 'curl-hard', STRAIGHT_HARD: 'straight-hard' }[c.key];
+}
+
 // ---------- HUD ---------------------------------------------------------------
 let lastCallKey = null;
 const projV = new THREE.Vector3();
@@ -319,7 +330,7 @@ function hud() {
   const c = game.call;
   if (c.key !== lastCallKey || game.callHistory.length !== hud.n) {
     hud.n = game.callHistory.length;
-    if (game.state === 'running' && lastCallKey !== null && c.key !== lastCallKey) audio.say(c.text);
+    if (game.state === 'running' && lastCallKey !== null && c.key !== lastCallKey) audio.say(c.text, clipId(c));
     lastCallKey = c.key;
     $('call-txt').className = 'c-' + c.key;
     $('call-txt').textContent = game.state === 'ready' ? '' : c.text;
@@ -334,7 +345,7 @@ function hud() {
     $('call-txt').className = game.success ? 'c-CURL' : 'c-OFF';
     $('call-txt').textContent = game.success ? 'IN THE GREEN!' : 'MISSED.';
     $('call-sub').textContent = game.success ? 'Nice sweeping 🎉' : '';
-    if (game.success) audio.say('Yes! In the green!');
+    if (game.success) audio.say('Yes! In the green!', 'in-the-green');
   }
 
   const me = game.player, partner = game.partner;
