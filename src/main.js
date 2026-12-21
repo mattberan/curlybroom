@@ -119,7 +119,7 @@ function startScenario(sc) {
   camMode = game.mode === 'sweep' ? 'auto' : 'skip';
   paused = false; loadScenario(sc);
 }
-function openMenu() { paused = true; $('menu').classList.remove('hidden'); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); }
+function openMenu() { paused = true; audio.silence(); $('menu').classList.remove('hidden'); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); }
 function retry() { if (!$('menu').classList.contains('hidden')) return; loadScenario(currentSc); }
 // N: next preset drill, a new Busy End / Full House layout, or the same custom throw again
 function next() {

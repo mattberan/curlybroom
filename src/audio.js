@@ -29,6 +29,12 @@ export class Audio {
     }
     this.scrub.gain.setTargetAtTime(this.on ? Math.min(0.35, s * 0.12) : 0, now, 0.02);
   }
+  // cut everything at once: stone rumble, broom scrub and any call still being spoken
+  silence() {
+    if (this.ctx) { const now = this.ctx.currentTime; this.rumble.gain.cancelScheduledValues(now); this.rumble.gain.setValueAtTime(0, now);
+      this.scrub.gain.cancelScheduledValues(now); this.scrub.gain.setValueAtTime(0, now); }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
   hit(strength) {
     if (!this.ctx || !this.on) return;
     const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.buf;
