@@ -31,7 +31,7 @@ export class VoiceRecorder {
       const row = document.createElement('div'); row.className = 'vrow';
       const recording = this.rec?.id === p.id;
       row.innerHTML = `<div class="vtxt"><b>${p.text}</b><span>${p.when}</span></div>
-        <div class="vtakes">${takes.length ? '' : '<i>computer voice</i>'}</div>
+        <div class="vtakes">${takes.length ? '' : '<i>not recorded — silent</i>'}</div>
         <button class="vrec${recording ? ' on' : ''}" ${takes.length >= MAX_TAKES && !recording ? 'disabled title="Delete a take to record another"' : ''}>${recording ? '■ Stop' : '● Record'}</button>`;
       const tk = row.querySelector('.vtakes');
       takes.forEach((f, i) => {

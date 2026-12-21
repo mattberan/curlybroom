@@ -1,6 +1,6 @@
 // Tiny procedural audio: stone rumble, broom scrub, hits, and spoken skip calls.
-// Skip calls use your own recordings (./voice, made in Settings → Record your calls) when there
-// are any, picking a random take; anything not recorded falls back to the computer voice.
+// Skip calls are recorded voices (./voice, made in Settings → Record your calls), a random take
+// each time. There is no computer voice: a call with no recording is simply not spoken.
 export const PHRASES = [
   { id: 'off', text: 'Off!', when: 'Stop sweeping' },
   { id: 'sweep', text: 'Sweep!', when: 'Both sweepers hard' },
@@ -14,18 +14,20 @@ export const PHRASES = [
 ];
 
 export class Audio {
-  constructor() { this.ctx = null; this.on = true; this.voice = true; this.clips = {}; this.files = {}; }
+  constructor() { this.ctx = null; this.on = true; this.voice = true; this.clips = {}; this.files = {}; this.loadClips(); }
   // fetch the list of recorded takes and decode them (needs the audio context)
   async loadClips() {
     try {
       const idx = await (await fetch('/voice/index.json', { cache: 'no-store' })).json();
       this.files = idx;
-      if (!this.ctx) return;
+      // decode right away at page load (an offline context needs no click), so the very first
+      // call of the first throw is already your voice
+      const dec = this.ctx || new OfflineAudioContext(1, 1, 48000);
       const clips = {};
       for (const [id, names] of Object.entries(idx)) {
         clips[id] = [];
         for (const n of names) {
-          try { clips[id].push(await this.ctx.decodeAudioData(await (await fetch('/voice/' + n, { cache: 'no-store' })).arrayBuffer())); } catch { /* skip a bad file */ }
+          try { clips[id].push(await dec.decodeAudioData(await (await fetch('/voice/' + n, { cache: 'no-store' })).arrayBuffer())); } catch { /* skip a bad file */ }
         }
       }
       this.clips = clips;
@@ -61,7 +63,6 @@ export class Audio {
     this.scrub = ctx.createGain(); this.scrub.gain.value = 0;
     noise().connect(sf).connect(this.scrub).connect(ctx.destination);
     this.buf = buf;
-    this.loadClips();
   }
   update(speed, sweepers, t) {
     if (!this.ctx) return;
@@ -78,7 +79,6 @@ export class Audio {
   silence() {
     if (this.ctx) { const now = this.ctx.currentTime; this.rumble.gain.cancelScheduledValues(now); this.rumble.gain.setValueAtTime(0, now);
       this.scrub.gain.cancelScheduledValues(now); this.scrub.gain.setValueAtTime(0, now); }
-    if (window.speechSynthesis) speechSynthesis.cancel();
     this.stopVoice();
   }
   hit(strength) {
@@ -90,12 +90,6 @@ export class Audio {
     src.connect(f).connect(g).connect(ctx.destination); src.start(); src.stop(ctx.currentTime + 0.2);
   }
   say(text, id) {
-    if (!this.voice) return;
-    if (id && this.playClip(id)) { if (window.speechSynthesis) speechSynthesis.cancel(); return; }
-    if (!window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/—/g, ',').toLowerCase());
-    u.rate = 1.15; u.pitch = 0.9; u.volume = 1;
-    speechSynthesis.speak(u);
+    if (this.voice && id) this.playClip(id);
   }
 }
