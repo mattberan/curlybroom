@@ -111,7 +111,7 @@ export const SCENARIOS = [
 // Throw Lab: a throw is only weight, line and spin.
 //   weight: m past (+) / short of (−) the button, unswept
 //   line:   m the throw is narrow (+, toward the curl) or wide (−) of the normal line to the button
-export function sandboxScenario({ weight = -1.2, line = 0, rot = 2.5, curlSign = 1 } = {}) {
+export function sandboxScenario({ weight = -1.2, line = 0, rot = 2.5, curlSign = -1 } = {}) {
   return {
     id: 'sandbox', group: 'Throw Lab', title: 'Your Throw',
     lesson: `Weight ${weight >= 0 ? '+' : ''}${weight.toFixed(1)} m · line ${line >= 0 ? '+' : ''}${(line * 100).toFixed(0)} cm · ${rot.toFixed(1)} rotations. Same throw every attempt — experiment with sweeping.`,

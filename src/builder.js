@@ -28,7 +28,10 @@ export class Builder {
     this.cv = canvas; this.getIce = getIce; this.onChange = onChange;
     this.placing = 'target';
     const saved = (() => { try { return JSON.parse(localStorage.getItem('hh-builder')); } catch { return null; } })();
-    this.s = saved?.v === 2 ? saved : this.fresh();
+    if (saved?.v === 2) { // v3: default turn became counter-clockwise (right-to-left draw); move old custom setups over once
+      saved.v = 3; this.s = saved;
+      if (!saved.preset) { saved.curlSign = -1; this.autoBroom(); this.applyChallenge(); }
+    } else this.s = saved?.v === 3 ? saved : this.fresh();
     this.drag = null;
     const pt = e => { const b = this.cv.getBoundingClientRect(); return this.toSim((e.clientX - b.left) * this.cv.width / b.width, (e.clientY - b.top) * this.cv.height / b.height); };
     canvas.addEventListener('pointerdown', e => {
@@ -45,7 +48,7 @@ export class Builder {
     canvas.addEventListener('pointerup', () => { this.drag = null; this.changed(); });
   }
   fresh() {
-    const s = { v: 2, target: { x: 0, y: T }, broom: { x: -1.2, y: T }, curlSign: 1, rot: 2.5, weightErr: -1.3, hitWeight: 18,
+    const s = { v: 3, target: { x: 0, y: T }, broom: { x: 1.2, y: T }, curlSign: -1, rot: 2.5, weightErr: -1.3, hitWeight: 18,
       kind: 'draw', challenge: 'none', stones: [], seed: 1, preset: null, aimAt: null };
     this.s = s; this.autoBroom(); return s;
   }
