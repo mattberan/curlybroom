@@ -1,7 +1,7 @@
 // Shot builder: pick the target and the skip's broom on an overhead view of the house (from the
 // thrower's end, so the house is at the top), set turn / weight / spin, add a challenge. The
 // result is a normal deterministic scenario: the same throw every attempt.
-import { SHEET, makeStone, makeThrow, solveAim, simulateSolo, Sim } from './physics.js';
+import { SHEET, IN_PLAY_Y, makeStone, makeThrow, solveAim, simulateSolo, Sim } from './physics.js';
 import { weightName } from './game.js';
 
 const T = SHEET.teeY, R = SHEET.stoneR, W = SHEET.width;
@@ -32,6 +32,8 @@ export class Builder {
       saved.v = 3; this.s = saved;
       if (!saved.preset) { saved.curlSign = -1; this.autoBroom(); this.applyChallenge(); }
     } else this.s = saved?.v === 3 ? saved : this.fresh();
+    // older saves could hold stones short of the hog line: rebuild the layout
+    if (this.s.stones.some(o => o.y < IN_PLAY_Y)) { if (this.s.challenge === 'preset') this.fresh(); else this.applyChallenge(); }
     this.drag = null;
     const pt = e => { const b = this.cv.getBoundingClientRect(); return this.toSim((e.clientX - b.left) * this.cv.width / b.width, (e.clientY - b.top) * this.cv.height / b.height); };
     canvas.addEventListener('pointerdown', e => {
@@ -42,7 +44,7 @@ export class Builder {
     canvas.addEventListener('pointermove', e => {
       const p = pt(e);
       if (!this.drag) { canvas.style.cursor = this.hit(p) ? 'grab' : 'crosshair'; return; }
-      if (this.drag.kind === 'stone') { const st = this.s.stones[this.drag.i]; st.x = r2(p.x); st.y = r2(p.y); this.custom(); this.changed(false); }
+      if (this.drag.kind === 'stone') { const st = this.s.stones[this.drag.i]; st.x = r2(p.x); st.y = r2(Math.max(IN_PLAY_Y, p.y)); this.custom(); this.changed(false); }
       else this.place(this.drag.kind, p, true);
     });
     canvas.addEventListener('pointerup', () => { this.drag = null; this.changed(); });
@@ -71,7 +73,7 @@ export class Builder {
   place(kind, p, dragging = false) {
     const x = r2(Math.max(-W / 2 + 0.15, Math.min(W / 2 - 0.15, p.x)));
     if (kind === 'target') {
-      this.s.target = { x, y: r2(Math.max(VIEW.bot + 0.5, Math.min(SHEET.backY, p.y))) };
+      this.s.target = { x, y: r2(Math.max(IN_PLAY_Y, Math.min(SHEET.backY, p.y))) };
       this.autoBroom(); this.custom();
       if (!dragging && !this.bare) this.placing = 'broom';
       if (!dragging) this.applyChallenge();
@@ -103,7 +105,7 @@ export class Builder {
     if (s.challenge === 'preset') return;
     s.kind = 'draw'; s.aimAt = null; s.stones = [];
     const tgt = s.target;
-    const path = () => simulateSolo(ice, makeThrow(ice, { aimX: solveAim(ice, { target: tgt, weight: tgt.y - T, rot: 2.5, curlSign: s.curlSign }), weight: tgt.y - T, rot: 2.5, curlSign: s.curlSign }), null, { path: true, pathEvery: 6 }).path;
+    const path = (t = s.target) => simulateSolo(ice, makeThrow(ice, { aimX: solveAim(ice, { target: t, weight: t.y - T, rot: 2.5, curlSign: s.curlSign }), weight: t.y - T, rot: 2.5, curlSign: s.curlSign }), null, { path: true, pathEvery: 6 }).path;
     const xAt = (pts, y) => (pts.find(p => p[1] >= y) || pts[pts.length - 1])[0];
     switch (s.challenge) {
       case 'button':
@@ -118,7 +120,9 @@ export class Builder {
         break;
       }
       case 'around': {
-        const pts = path(), gy = Math.min(tgt.y - 3.2, T - 3.6);
+        // the guard needs room in front of the target and must be past the hog line to be in play
+        if (tgt.y < IN_PLAY_Y + 1.5) { s.target = { x: 0, y: T }; this.autoBroom(); }
+        const pts = path(), gy = Math.max(IN_PLAY_Y, Math.min(s.target.y - 3.2, T - 3.6));
         s.stones = [{ id: 'g1', team: 'yellow', x: r2(xAt(pts, gy) + s.curlSign * (2 * R + 0.12)), y: r2(gy) }];
         break;
       }
@@ -136,7 +140,7 @@ export class Builder {
         const clearPath = (x, y) => pts.every(p => Math.hypot(p[0] - x, p[1] - y) > 2 * R + 0.07);
         const free = (x, y) => s.stones.every(o => Math.hypot(o.x - x, o.y - y) > 2 * R + 0.04) && Math.hypot(x - tgt.x, y - tgt.y) > 2 * R + 0.12 && clearPath(x, y);
         const put = (n, fx, fy) => { for (let k = 0; k < 300 && n > 0; k++) { const x = fx(), y = fy(); if (free(x, y)) { s.stones.push({ id: `s${s.stones.length}`, team: rnd() < 0.5 ? 'yellow' : 'red', x: r2(x), y: r2(y) }); n--; } } };
-        put(1, () => U(-1.1, 1.1), () => U(T - 6.5, T - 2.4));
+        put(1, () => U(-1.1, 1.1), () => U(IN_PLAY_Y, T - 2.4));
         // hug the route so it's tight
         const near = pts.filter(p => p[1] > T - 5.5 && p[1] < T - 1);
         for (let k = 0; k < 2 && near.length; k++) { const p = near[Math.floor(rnd() * near.length)]; put(1, () => p[0] + (rnd() < 0.5 ? -1 : 1) * U(2 * R + 0.1, 2 * R + 0.22), () => p[1] + U(-0.2, 0.2)); }

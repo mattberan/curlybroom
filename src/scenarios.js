@@ -88,7 +88,7 @@ export const SCENARIOS = [
     id: 'doubleguard', group: 'Traffic', title: 'Double Guard',
     lesson: 'Two guards stacked up the centre. Hold it straight past both, then let it fall in behind them for cover.',
     kind: 'draw', target: { x: 0.1, y: T - 0.6 }, weightErr: -1.4, lineErr: 0.08, rot: 2.5, curlSign: 1,
-    stones: [{ id: 'g1', team: 'yellow', x: -0.1, y: T - 6.3 }, { id: 'g2', team: 'yellow', x: 0.06, y: T - 3.3 },
+    stones: [{ id: 'g1', team: 'yellow', x: -0.1, y: T - 6.0 }, { id: 'g2', team: 'yellow', x: 0.06, y: T - 3.3 },
       { id: 'h1', team: 'red', x: -0.7, y: T + 0.7 }],
   },
   {
@@ -121,7 +121,7 @@ export function sandboxScenario({ weight = -1.2, line = 0, rot = 2.5, curlSign =
 
 // Random busy end: guards and stones in the house, plus an open spot to draw to that a good
 // throw can actually reach. Seeded, so "Same throw" repeats it exactly.
-import { makeIce, makeStone, makeThrow, solveAim, Sim, DEFAULT_SETTINGS } from './physics.js';
+import { IN_PLAY_Y, makeIce, makeStone, makeThrow, solveAim, Sim, DEFAULT_SETTINGS } from './physics.js';
 import { Game } from './game.js';
 
 function rng(seed) {
@@ -136,7 +136,7 @@ export function randomEnd(seed = (Math.random() * 1e9) | 0, settings = DEFAULT_S
     const stones = [];
     const free = (x, y, gap = 0.04) => stones.every(s => Math.hypot(s.x - x, s.y - y) > 2 * R + gap);
     const place = (n, fx, fy) => { for (let k = 0; k < n * 20 && n > 0; k++) { const x = fx(), y = fy(); if (free(x, y)) { stones.push({ id: `s${stones.length}`, team: rnd() < 0.5 ? 'yellow' : 'red', x: +x.toFixed(2), y: +y.toFixed(2) }); n--; } } };
-    place(1 + Math.floor(rnd() * 3), () => U(-1.0, 1.0), () => U(T - 7, T - 2.4));        // guards
+    place(1 + Math.floor(rnd() * 3), () => U(-1.0, 1.0), () => U(IN_PLAY_Y, T - 2.4));        // guards
     place(3 + Math.floor(rnd() * 4), () => U(-1.6, 1.6), () => U(T - 1.6, T + 1.6));      // house
     const valid = [];
     for (let k = 0; k < 40 && valid.length < 6; k++) {

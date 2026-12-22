@@ -17,6 +17,8 @@ export const SHEET = {
   rings: [1.829, 1.219, 0.610, 0.152], // 12ft, 8ft, 4ft, button radii
   stoneR: 0.145,
 };
+// A stationary stone must be wholly past the far hog line to be in play (short of it, it's removed).
+export const IN_PLAY_Y = Math.ceil((SHEET.hogFar + SHEET.stoneR + 0.05) * 100) / 100; // rounded up so cm-rounded positions stay in play
 
 export const DT = 1 / 240;
 

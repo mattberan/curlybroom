@@ -24,3 +24,17 @@ test('built throws are deterministic and the challenges are makeable by the AI c
     assert.ok(play(sc).success, `${ch} at ${x},${(y - T).toFixed(1)} should be makeable`);
   }
 });
+
+test('no stone is ever placed short of the far hog line (it would be out of play)', async () => {
+  const { IN_PLAY_Y } = await import('../src/physics.js');
+  const { SCENARIOS, randomEnd } = await import('../src/scenarios.js');
+  const b = new Builder(cv, () => new Game(DEFAULT_SETTINGS).ice);
+  const bad = (sc, what) => sc.stones.forEach(o => assert.ok(o.y >= IN_PLAY_Y, `${what}: ${o.id} at tee-${(T - o.y).toFixed(2)} m`));
+  for (const sc of SCENARIOS) bad(sc, sc.id);
+  for (const ch of ['none', 'button', 'block', 'around', 'takeout', 'freeze', 'full'])
+    for (const y of [T - 6.5, T - 5, T - 3.5, T - 1, T, T + 1.2]) for (const cs of [1, -1]) {
+      b.s.curlSign = cs; b.place('target', { x: 0.3, y }); b.setChallenge(ch);
+      for (let k = 0; k < (ch === 'full' ? 4 : 1); k++) { b.reshuffle(); bad(b.scenario(), `${ch} target tee-${(T - y).toFixed(1)}`); }
+    }
+  for (let seed = 1; seed <= 6; seed++) bad(randomEnd(seed), `busy end ${seed}`);
+});
