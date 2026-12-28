@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SHEET } from '../physics.js';
 import { iceTexture, graniteTexture, SHEET_LEN } from './textures.js';
 
-const PITCH = 5, SHEETS = [-3, -2, -1, 0, 1, 2]; // sheets 1..6, ours is 0
+const PITCH = SHEET.width, SHEETS = [-3, -2, -1, 0, 1, 2]; // sheets 1..6, ours is 0
 const X0 = -19.9, X1 = 14.7;                     // side walls
 const Y0 = -15.2, Y1 = 35.2;                     // lounge end, scoreboard end (sim y)
 const H = 7.6;                                   // wall height

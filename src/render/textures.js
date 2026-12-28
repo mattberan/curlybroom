@@ -7,9 +7,9 @@ export const SHEET_LEN = SHEET.endY - SHEET.startY;
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 // Paint the sheet in sim coordinates (x lateral, y down-sheet) onto a canvas.
-// The canvas is one sheet pitch (5 m) wide, so neighbouring sheets meet at a thin side line.
+// The canvas is exactly one sheet wide, so neighbouring sheets meet at a thin side line.
 // swap: the red house of every other sheet.
-const PITCH = 5;
+const PITCH = SHEET.width;
 export function iceCanvas({ logos = true, swap = false } = {}) {
   const [outer, inner] = swap ? ['#c4202e', '#1d3fa6'] : ['#1d3fa6', '#c4202e'];
   const W = Math.round(PITCH * PPM), H = Math.round(SHEET_LEN * PPM);

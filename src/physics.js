@@ -13,7 +13,7 @@ export const SHEET = {
   hackY: -10.058,        // 12 ft behind near tee
   endY: 32.0,            // end of sheet (behind far hack area)
   startY: -11.9,
-  width: 4.75,
+  width: 5,
   rings: [1.829, 1.219, 0.610, 0.152], // 12ft, 8ft, 4ft, button radii
   stoneR: 0.145,
 };
