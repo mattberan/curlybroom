@@ -48,11 +48,16 @@ test('sweeping a heavy stone loses the drill', () => {
 });
 
 const st = (id, x, dy, o = {}) => ({ id, x, y: T + dy, active: true, ...o });
-test('tap-back: slipping past the yellow stone into the green is not a tap-back', () => {
-  const sc = SCENARIOS.find(s => s.id === 'tapback');
-  const at = [sc.target.x, sc.target.y - T];
-  assert.equal(judge(sc, 'sweep', [st('shooter', ...at, { shooter: true }), st('y1', -0.35, -0.4)]).success, false);
-  assert.equal(judge(sc, 'sweep', [st('shooter', ...at, { shooter: true, touched: true }), st('y1', -0.4, 1, { touched: true })]).success, true);
+test('tap-back: your own stone goes back behind the tee, stays in the rings, and yours stays put', () => {
+  const sc = SCENARIOS.find(s => s.id === 'tapback'), at = [sc.target.x, sc.target.y - T];
+  assert.equal(sc.stones.find(s => s.id === sc.aimAt).team, 'red', 'same colour as the shooter');
+  const won = (dy, touched = true, x = at[0]) =>
+    judge(sc, 'sweep', [st('shooter', x, at[1], { shooter: true, touched }), st('r1', -0.35, dy, { touched })]).success;
+  assert.equal(won(-0.4, false), false, 'missed it');
+  assert.equal(won(-0.1), false, 'too soft');
+  assert.equal(won(0.8), true);
+  assert.equal(won(1.97), false, 'out of the rings');
+  assert.equal(won(0.8, true, at[0] + 0.4), false, 'rolled away');
 });
 test('freeze is measured stone to stone, for the drill and the builder challenge', () => {
   const b = builder(); b.setChallenge('freeze');

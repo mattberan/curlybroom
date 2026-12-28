@@ -3,7 +3,8 @@
 //   (none)    your stone stops in the green
 //   clean     ... without touching another stone
 //   freeze    your stone stops within FREEZE_GAP of theirs
-//   tapback   you hit their stone out of the 4-foot, and yours stays in the green
+//   tapback   you tap your own stone back behind the tee line, still in the rings, and the one
+//             you threw stays in the green: two counting stones
 //   raise     the stone you bump (aimAt) stops in the green
 //   off       nothing can save it: don't drag it any further (Sweep drills only)
 //   takeout   (kind 'hit') their stone is removed
@@ -13,7 +14,7 @@ const R = SHEET.stoneR, T = SHEET.teeY;
 export const TARGET_R = 0.25;      // the green zone, unless the shot sets its own targetR
 export const FREEZE_GAP = 0.15;
 export const OFF_SLACK = 0.1;      // m of extra distance forgiven on an "off" drill
-const OUT_OF_4FT = 0.610 + R;      // centre distance at which a stone no longer touches the 4-foot
+const IN_RINGS = SHEET.rings[0] + R; // centre distance at which a stone still touches the house
 
 export const greenR = sc => sc.targetR || TARGET_R;
 export function goalType(sc, mode) {
@@ -26,7 +27,7 @@ export function goalText(sc, mode) {
     green: 'Your stone stops in the green.',
     clean: 'Your stone stops in the green without touching another stone.',
     freeze: `Your stone stops within ${FREEZE_GAP * 100} cm of the yellow stone. Touching is perfect.`,
-    tapback: 'Knock the yellow stone out of the 4-foot (the red circle), and keep your stone in the green.',
+    tapback: 'Tap your red stone back behind the tee line but keep it in the rings, and leave the stone you threw in the green.',
     raise: 'The red guard you bump stops in the green. Your own stone doesn\'t count.',
     off: 'It is too heavy to reach the green. Keep the brooms off so it slides no further.',
     takeout: 'Knock the yellow stone out of play.',
@@ -58,9 +59,9 @@ export function judge(sc, mode, stones, gainY) {
       return res(inGreen(a), 'Raised into the green', !a.touched ? 'You missed the guard' : a.active ? `The guard stopped ${off(a)}` : 'The guard went out of play');
     }
     case 'tapback': {
-      const y = stones.find(s => s.id === sc.aimAt), gone = !y.active || fromButton(y) > OUT_OF_4FT;
-      return res(y.touched && gone && inGreen(sh), 'Tapped back, and yours stayed',
-        !y.touched ? 'You missed the yellow stone' : !gone ? 'The yellow stone is still in the 4-foot' : 'You moved it, but yours rolled out of the green');
+      const a = stones.find(s => s.id === sc.aimAt), kept = a.active && fromButton(a) < IN_RINGS, back = a.y > T;
+      return res(a.touched && kept && back && inGreen(sh), 'Tapped back, two in the house',
+        !a.touched ? 'You missed your stone' : !kept ? 'Too hard: you tapped it out of the rings' : !back ? 'Too soft: it didn\'t get behind the tee line' : 'Good tap, but the stone you threw rolled out of the green');
     }
     case 'freeze': {
       const y = stones.filter(s => !s.shooter && s.active).sort((a, b) => dTo(sh, a) - dTo(sh, b))[0];
@@ -82,6 +83,7 @@ export function contactError(sc, stones) {
   const sh = stones.find(s => s.shooter), a = stones.find(s => s.id === sc.aimAt);
   if (!a.touched) return 3 + dTo(sh, a);
   if (goalType(sc) === 'raise') return a.active ? dTo(a, sc.target) : 3;
-  const short = a.active ? Math.max(0, OUT_OF_4FT + 0.15 - fromButton(a)) : 0;
-  return (sh.active ? dTo(sh, sc.target) : 3) + short;
+  // aim to leave the tapped stone comfortably between the tee line and the back of the rings
+  const depth = a.active ? Math.max(0, 0.4 - (a.y - T), fromButton(a) - (IN_RINGS - 0.5)) : 3;
+  return (sh.active ? dTo(sh, sc.target) : 3) + depth;
 }

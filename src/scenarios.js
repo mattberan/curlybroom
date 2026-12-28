@@ -61,9 +61,9 @@ export const SCENARIOS = [
   },
   {
     id: 'tapback', group: 'Contact', title: 'Tap-Back',
-    lesson: 'Hit the yellow stone square and push it back out of the 4-foot. Yours stops where it hits. Too light and theirs stays; off-centre and yours rolls away.',
+    lesson: 'Tap your own stone back and sit the new one in front: two counting stones, stacked, and very hard for them to defend. Hit it square with quiet weight. Too soft and it stays put, too hard and you lose it, off-centre and the one you threw rolls away.',
     kind: 'draw', win: 'tapback', target: { x: -0.35, y: T - 0.4 - 2 * R }, weightErr: 0.4, lineErr: 0.25, rot: 2.5, curlSign: -1,
-    stones: [{ id: 'y1', team: 'yellow', x: -0.35, y: T - 0.4 }], aimAt: 'y1',
+    stones: [{ id: 'r1', team: 'red', x: -0.35, y: T - 0.4 }], aimAt: 'r1',
   },
   {
     id: 'nose', group: 'Contact', title: 'Nose Hit',
