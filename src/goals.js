@@ -28,7 +28,7 @@ export function goalText(sc, mode) {
     clean: 'Your stone stops in the green without touching another stone.',
     freeze: `Your stone stops within ${FREEZE_GAP * 100} cm of the yellow stone. Touching is perfect.`,
     tapback: 'Tap your red stone back behind the tee line but keep it in the rings, and leave the stone you threw in the green.',
-    raise: 'The red guard you bump stops in the green. Your own stone doesn\'t count.',
+    raise: 'The red guard you bump stops in the green, around the button. The stone you threw doesn\'t count.',
     off: 'It is too heavy to reach the green. Keep the brooms off so it slides no further.',
     takeout: 'Knock the yellow stone out of play.',
   }[goalType(sc, mode)];

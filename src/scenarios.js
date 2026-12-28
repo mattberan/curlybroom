@@ -73,9 +73,9 @@ export const SCENARIOS = [
   },
   {
     id: 'raise', group: 'Contact', title: 'Raise',
-    lesson: 'Bump your own red guard up into the big green zone. Weight decides how far it goes, line decides where.',
-    kind: 'draw', win: 'raise', targetR: 0.8, target: { x: 0.1, y: T - 0.5 }, weightErr: -1.0, lineErr: 0, rot: 2.5, curlSign: 1,
-    stones: [{ id: 'r1', team: 'red', x: 0.1, y: T - 4.2 }], aimAt: 'r1',
+    lesson: 'Bump your own red guard up onto the button. Weight decides how far it goes, and a square hit keeps it on the centre line.',
+    kind: 'draw', win: 'raise', targetR: 0.61, target: { x: 0, y: T }, weightErr: -1.0, lineErr: 0.1, rot: 2.5, curlSign: 1,
+    stones: [{ id: 'r1', team: 'red', x: 0, y: T - 4.2 }], aimAt: 'r1',
   },
   // ---- busy houses: traffic to get around ----
   {
