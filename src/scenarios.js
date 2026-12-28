@@ -30,22 +30,22 @@ export const SCENARIOS = [
   {
     id: 'overcurl', group: 'Line', title: 'Too Much Curl',
     lesson: 'The broom was set too narrow, so it will over-curl. The sweeper who pushes AWAY from the curl ("Straight!") holds it out.',
-    kind: 'draw', target: { x: -0.3, y: T - 0.3 }, weightErr: -1.6, lineErr: 0.35, rot: 2.5, curlSign: 1, stones: [],
+    kind: 'draw', target: { x: 0, y: T }, weightErr: -1.6, lineErr: 0.35, rot: 2.5, curlSign: 1, stones: [],
   },
   {
     id: 'undercurl', group: 'Line', title: 'Not Enough Curl',
     lesson: 'Thrown wide. The sweeper who pushes TOWARD the curl ("Curl!") drags it in earlier. Directional sweeping at 45° is the tool here.',
-    kind: 'draw', target: { x: 0.3, y: T - 0.3 }, weightErr: -1.6, lineErr: -0.25, rot: 2.5, curlSign: 1, stones: [],
+    kind: 'draw', target: { x: 0, y: T }, weightErr: -1.6, lineErr: -0.25, rot: 2.5, curlSign: 1, stones: [],
   },
   {
     id: 'spinfast', group: 'Spin', title: 'Too Much Spin',
     lesson: 'Released with ~5 rotations. It runs straight for a long time and curls late and little. Help it curl.',
-    kind: 'draw', target: { x: 0.2, y: T }, weightErr: -1.6, lineErr: 0.1, rot: 5, curlSign: -1, stones: [], spinThrowAs: 2.5,
+    kind: 'draw', target: { x: 0, y: T }, weightErr: -1.6, lineErr: 0.1, rot: 5, curlSign: -1, stones: [], spinThrowAs: 2.5,
   },
   {
     id: 'spinslow', group: 'Spin', title: 'Not Enough Spin',
     lesson: 'Barely turning (~1 rotation). It will "dump" — curl hard as it dies. Keep it straight.',
-    kind: 'draw', target: { x: -0.2, y: T }, weightErr: -1.6, lineErr: 0, rot: 1, curlSign: -1, stones: [], spinThrowAs: 2.5,
+    kind: 'draw', target: { x: 0, y: T }, weightErr: -1.6, lineErr: 0, rot: 1, curlSign: -1, stones: [], spinThrowAs: 2.5,
   },
   {
     id: 'guard', group: 'Guards', title: 'Come Around',

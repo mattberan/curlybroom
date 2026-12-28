@@ -59,9 +59,8 @@ test('tap-back: your own stone goes back behind the tee, stays in the rings, and
   assert.equal(won(1.97), false, 'out of the rings');
   assert.equal(won(0.8, true, at[0] + 0.4), false, 'rolled away');
 });
-test('raise: the goal is the middle of the house', () => {
-  const sc = SCENARIOS.find(s => s.id === 'raise');
-  assert.deepEqual(sc.target, { x: 0, y: T });
+test('raise and every open-ice drill aim for the button', () => {
+  for (const sc of SCENARIOS.filter(s => s.id === 'raise' || !s.stones.length)) assert.deepEqual(sc.target, { x: 0, y: T }, sc.id);
 });
 test('freeze is measured stone to stone, for the drill and the builder challenge', () => {
   const b = builder(); b.setChallenge('freeze');
