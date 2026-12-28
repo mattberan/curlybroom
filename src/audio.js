@@ -64,6 +64,8 @@ export class Audio {
     noise().connect(sf).connect(this.scrub).connect(ctx.destination);
     this.buf = buf;
   }
+  // phones suspend audio until a touch, and again after a phone call or switching apps
+  unlock() { this.init(); if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
   update(speed, sweepers, t) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;

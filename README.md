@@ -1,6 +1,6 @@
 # CurlyBroom — curling sweeping simulator
 
-**Play online:** https://mattberan.github.io/curlybroom/ (needs a keyboard and mouse). Every push to `main` republishes it automatically.
+**Play online:** https://mattberan.github.io/curlybroom/ (phones and tablets get Skip mode by touch; Sweep drills need a keyboard and mouse). Every push to `main` republishes it automatically.
 
 **Play:** double-click `Play.command`, or run `npm run dev` and open http://localhost:5179
 

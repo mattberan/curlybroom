@@ -9,6 +9,7 @@ import { World } from './render/world.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { VoiceRecorder } from './voice.js';
+import { isTouch, initTouch } from './touch.js';
 
 const $ = id => document.getElementById(id);
 const T = SHEET.teeY, R = SHEET.stoneR;
@@ -36,7 +37,9 @@ const SETTINGS_UI = [
 ];
 
 // ---------- core objects ----------------------------------------------------
-const world = new World($('gl'));
+const TOUCH = isTouch();
+let touchUpdate = null;
+const world = new World($('gl'), TOUCH);
 const input = new Input();
 const audio = new Audio();
 const recorder = new VoiceRecorder(audio);
@@ -133,6 +136,7 @@ function startScenario(sc) {
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden');
   camMode = game.mode === 'sweep' ? 'sweeper' : 'skip';
   paused = false; loadScenario(sc);
+  if (TOUCH) { touchUpdate(); resize(); }
 }
 function openMenu() { paused = true; audio.silence(); $('menu').classList.remove('hidden'); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); }
 function retry() { if (!$('menu').classList.contains('hidden')) return; loadScenario(currentSc); }
@@ -193,17 +197,16 @@ $('set-voice').onclick = () => { $('settings').classList.add('hidden'); recorder
 $('voice-close').onclick = () => { recorder.close(); openSettings(); };
 $('set-reset').onclick = () => { settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULTS }; changed(); openSettings(); };
 
-// phones and tablets: the game needs a keyboard and mouse
-if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) $('nokeys').classList.remove('hidden');
 
 // ---------- keys -------------------------------------------------------------
-input.on(' ', () => {
-  audio.init();
+const throwIt = () => {
+  audio.unlock();
   if (paused) return;
   if (game.state === 'aim') { game.throwCalled(); showPrompt(); }
   else if (game.state === 'ready') { game.start(); showPrompt(); }
   else if (game.state === 'done') retry();
-});
+};
+input.on(' ', throwIt);
 input.on('r', retry);
 input.on('n', () => { if (game.state === 'done') next(); });
 input.on('escape', () => {
@@ -292,7 +295,10 @@ function updateCamera(dt) {
   // ease into a new view, then lock on: a lagging camera would show the wrong line
   const k = mode === 'see the line' && updateCamera.since > 1 ? 1 : 1 - Math.exp(-dt * (mode === 'see the line' ? 8 : 4));
   world.camPos.lerp(tmpP, k); world.camLook.lerp(tmpL, k);
-  const fov = mode === 'see the line' ? 34 : 55; // zoomed in: the stone starts 30 m away
+  // see the line is zoomed in: the stone starts 30 m away. On a tall narrow screen, open up until
+  // the width of the house fits.
+  const wide = { sweeper: 45, skip: 43, 'skip low': 50, 'see the line': 36 }[mode] * Math.PI / 360;
+  const fov = Math.max(mode === 'see the line' ? 34 : 55, 2 * Math.atan(Math.tan(wide) / world.camera.aspect) * 180 / Math.PI);
   if (Math.abs(world.camera.fov - fov) > 0.01) { world.camera.fov += (fov - world.camera.fov) * (1 - Math.exp(-dt * 6)); world.camera.updateProjectionMatrix(); }
   world.camera.position.copy(world.camPos); world.camera.lookAt(world.camLook);
   // keep the shadow camera on the action
@@ -447,7 +453,7 @@ function hud() {
     const f = world.sweeperFigs[s.id]; if (!f) continue;
     projV.copy(f.headAnchor); projV.project(world.camera);
     if (projV.z > 1) continue;
-    const x = (projV.x + 1) / 2 * innerWidth, y = (1 - projV.y) / 2 * innerHeight;
+    const x = (projV.x + 1) / 2 * view.w, y = (1 - projV.y) / 2 * view.h;
     const [rl] = role(s);
     html += `<div class="${!s.ai && game.mode === 'sweep' ? 'me' : ''}" style="left:${x}px;top:${y}px">${s.name}${game.state === 'running' && rl !== 'OFF' ? ' · ' + rl : ''}</div>`;
   }
@@ -586,9 +592,11 @@ function frame(now) {
     if (game.state !== 'running') { acc = 0; ffwd = false; }
     // hit sounds
     const ev = game.sim.events;
-    for (let i = prevEvents; i < ev.length; i++) if (ev[i].type === 'hit') audio.hit(0.8);
+    for (let i = prevEvents; i < ev.length; i++) if (ev[i].type === 'hit') { audio.hit(0.8); if (TOUCH) navigator.vibrate?.(25); }
     prevEvents = ev.length;
-    if (game.state === 'done' && $('results').classList.contains('hidden') && !game.shownResults) { game.shownResults = true; setTimeout(showResults, game.success ? 2800 : 700); }
+    if (game.state === 'done' && $('results').classList.contains('hidden') && !game.shownResults) { game.shownResults = true; 
+      // the menu or a new throw may have come up in the meantime
+      const res = game.result; setTimeout(() => { if (game.result !== res) return; if (paused) game.shownResults = false; else showResults(); }, game.success ? 2800 : 700); }
     if (game.state === 'ready' || game.state === 'aim') prevEvents = 0;
     // channel slowly refreezes
     fadeAcc += dt; if (fadeAcc > 0.1) { world.fadeChannel(0.012); fadeAcc = 0; }
@@ -600,17 +608,35 @@ function frame(now) {
     world.setBand(bandOn() ? game.aimBand() : null);
     const sh = game.sim.shooter;
     audio.update(sh && sh.active ? Math.hypot(sh.vx, sh.vy) : 0, game.state === 'running' ? game.sweepers : [], now / 1000);
-    hud();
+    hud(); touchUpdate?.();
   }
   world.render();
   requestAnimationFrame(frame);
 }
 
-function resize() { world.resize(innerWidth, innerHeight); }
+// the part of the window the ice is drawn in: all of it, or what the touch dock leaves free
+const view = { w: innerWidth, h: innerHeight };
+function resize() {
+  view.w = innerWidth; view.h = innerHeight;
+  if (TOUCH) {
+    const d = $('dock').getBoundingClientRect(); // empty while the menu is up
+    if (d.width) { if (d.width > innerWidth * 0.9) view.h = Math.round(d.top); else view.w = Math.round(d.left); }
+    $('gl').style.width = view.w + 'px'; $('gl').style.height = view.h + 'px';
+  }
+  world.resize(view.w, view.h);
+}
 window.addEventListener('resize', resize);
 resize();
 applySettings();
 buildMenu();
+if (TOUCH) touchUpdate = initTouch({
+  game, audio, presets: PRESETS, openMenu, throwIt,
+  getCam: () => camMode, setCam: c => { camMode = c; }, setFast: on => { ffwd = on; },
+  play: sc => { builder.loadPreset(sc); startScenario(builder.scenario()); },
+  playBusy: () => { builder.loadPreset(randomEnd(undefined, settings)); startScenario(builder.scenario()); },
+  // how far one pixel is at the tee line, so the broom keeps up with the finger
+  metresPerPx: () => { const p = x => new THREE.Vector3(x, 0, -T).project(world.camera).x; return 1 / Math.max(20, Math.abs(p(0.5) - p(-0.5)) / 2 * view.w); },
+});
 // a drill saved in the browser may be an older version of itself: load the current one
 const savedDrill = PRESETS.find(p => p.id === builder.s.preset?.id);
 if (savedDrill) builder.loadPreset(savedDrill); else builder.changed();

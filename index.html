@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>CurlyBroom — Curling Sweeping Simulator</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -42,6 +42,16 @@
     <div id="keys" class="panel"></div>
     <div id="prompt"></div>
     <div id="names"></div>
+    <button id="t-menu" class="t-only">Menu</button>
+    <div id="dock" class="t-only">
+      <div class="t-row"><div id="t-views" class="seg"></div><button id="t-turn" class="aim-only"></button><button id="t-fast" class="run-only">Fast</button></div>
+      <div class="aim-only t-aim">
+        <div class="t-read"><b id="t-weight"></b><span id="t-dist"></span><span id="t-line"></span></div>
+        <button id="t-throw">Throw</button>
+        <div class="t-hint">Drag on the ice: sideways moves the broom, up and down sets the weight</div>
+      </div>
+      <div id="t-calls" class="run-only"></div>
+    </div>
   </div>
 
   <div id="results" class="modal hidden"><div class="card">
@@ -49,13 +59,16 @@
     <div id="res-body"></div>
     <canvas id="res-tl" width="640" height="150"></canvas>
     <div class="legend"><span class="sw you"></span>you <span class="sw prt"></span>partner <span class="sw cl"></span>skip calling for you</div>
-    <div class="btns"><button id="res-retry">↻ Same throw (R)</button><button id="res-next">Next (N)</button><button id="res-menu">Menu (Esc)</button></div>
+    <div class="btns"><button id="res-retry">↻ Same throw<span class="kbd"> (R)</span></button><button id="res-next">Next<span class="kbd"> (N)</span></button><button id="res-menu">Menu<span class="kbd"> (Esc)</span></button></div>
   </div></div>
 
   <div id="menu" class="modal"><div class="card wide">
     <div class="topbtns"><button id="btn-settings" class="icon" title="Ice &amp; settings" aria-label="Ice and settings">⚙</button><button id="btn-help" class="icon" title="How to sweep" aria-label="How to sweep">?</button></div>
     <div class="logo">Curly<span>Broom</span></div>
-    <div class="sub">a curling sweeping simulator — build a throw, then sweep it. Same throw every attempt — only your sweeping changes.</div>
+    <div class="sub t-only">You are the skip. Pick a shot, call it, then call the sweepers. Sweep drills need a keyboard for now.</div>
+    <div id="t-list" class="t-only"></div>
+    <button id="t-build" class="t-only">Build your own shot</button>
+    <div class="sub kbd">a curling sweeping simulator — build a throw, then sweep it. Same throw every attempt — only your sweeping changes.</div>
     <div class="opts">
       <div><div class="lbl">MODE</div>
         <div class="seg" id="opt-mode"><button data-v="sweep" class="on">Sweep drills</button><button data-v="skip">Skip</button></div></div>
@@ -116,7 +129,18 @@
   </div></div>
 
   <div id="help" class="modal hidden"><div class="card wide help">
-    <h2>How to sweep</h2>
+    <h2 class="kbd">How to sweep</h2>
+    <div class="t-only t-help">
+      <h2>How to play</h2>
+      <h3>Call the shot</h3>
+      <p>You are the skip, looking back up the sheet. <b>Drag sideways</b> on the ice to move the broom: that is the line the thrower aims at. <b>Drag up or down</b> to move the yellow band to where the stone should stop. Keep dragging down past the back line for takeout weights. The <b>Curls</b> button flips the turn. Then press <b>Throw</b>.</p>
+      <p>Your starting call is never quite right. The cyan area shows where your call can finish: short edge with no sweeping, long edge with hard sweeping.</p>
+      <h3>Call the sweepers</h3>
+      <p><b>Sweep</b>: both go, straighter and further. <b>Off</b>: nobody. <b>Curl</b> and <b>Straight</b>: one sweeper pushes it toward or away from the curl. The <b>hard</b> calls add the other sweeper for distance.</p>
+      <h3>Views</h3>
+      <p><b>High</b> to read the house, <b>Low</b> to crouch, <b>Line</b> to sit exactly on the stone's path. In Line, if the green is off to one side, that is the way the stone still has to move.</p>
+      <p>Tap the shot's name for its lesson. No sound on an iPhone? Check the silent switch.</p>
+    </div>
     <div class="cols">
     <div>
       <h3>Your body</h3>
@@ -142,10 +166,6 @@
     <div class="btns"><button id="help-close">Got it</button></div>
   </div></div>
 
-  <div id="nokeys" class="modal hidden" style="z-index:50"><div class="card" style="text-align:center">
-    <div class="logo">Curly<span>Broom</span></div>
-    <p class="sub" style="margin-top:14px">CurlyBroom needs a keyboard and mouse.<br>Open this page on a laptop or desktop computer to play.</p>
-  </div></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

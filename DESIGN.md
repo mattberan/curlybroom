@@ -55,6 +55,9 @@ The skip sets the line with the broom (A D) and shows weight by moving a glowing
 - **Sweep range, not a path.** While calling, a translucent cyan area shows where a good delivery of the call can go: one edge is nobody sweeping, the other is both sweepers hard the whole way. P hides it. The call panel and weight label stay hidden unless Caps Lock is on. Nothing is shown once the stone is thrown, and there is no unswept-path overlay anywhere in the game.
 - **The thrower.** *Scripted*: the builder's throw becomes the thrower's mistake (its weight error and its line relative to the perfect broom), applied around whatever you call, so presets keep their meaning and every attempt is the same. *Human*: a fresh small random miss each throw.
 
+## Phones and tablets
+`src/touch.js`, used when the device has no mouse (or with `?touch=1`). Skip mode only for now. Drag sideways for the broom and up or down for the weight; past the back line the drag steps through takeouts. Calls, turn, view (High / Low / Line) and Throw are buttons in a dock beside the ice: the 3D view is sized to the space left over, so nothing covers the house. The menu is a list of shots, with the builder behind a button. Next: scrub-to-sweep, then a home screen app.
+
 ## Scenario system
 Each scenario is a JSON file containing: stones already on the sheet, the throw (release speed, line, spin), the ice profile, the target, and the AI skip's call logic.
 

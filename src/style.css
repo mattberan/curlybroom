@@ -128,3 +128,64 @@ button.go:hover { background: #6dffb7; }
 
 .goal { margin-top: 6px; font-size: 13px; font-weight: 700; color: #33ff99; }
 #me.slim { width: auto; min-width: 0; }
+
+/* ---------- phones and tablets (body.touch, see touch.js) ---------- */
+.t-only { display: none; }
+.touch .kbd, .touch #me, .touch #keys, .touch #stats, .touch #call-sub, .touch #call-who, .touch .opts { display: none !important; }
+.touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --side: 0px; }
+.touch #gl { inset: 0 auto auto 0; touch-action: none; }
+.touch button { touch-action: manipulation; min-height: 44px; }
+.touch button:hover { background: #2a4a9a; }
+.touch #t-menu { display: block; position: fixed; top: calc(8px + var(--t)); right: calc(8px + var(--side)); width: 84px; }
+.touch #scn { top: calc(8px + var(--t)); left: calc(8px + var(--l)); right: calc(100px + var(--side)); max-width: none; padding: 7px 12px; }
+.touch #scn .grp, .touch #scn .lesson { display: none; }
+.touch #scn .ttl { font-size: 17px; }
+.touch #scn .ttl::after { content: ' ?'; opacity: .55; }
+.touch #scn .goal { margin-top: 2px; font-size: 12px; line-height: 1.3; }
+.touch #scn.open .lesson { display: block; }
+.touch #mini { top: calc(60px + var(--t)); right: calc(8px + var(--side)); padding: 4px; }
+.touch #mini canvas { width: 76px; height: 114px; }
+.touch #call { top: calc(118px + var(--t)); left: calc((100% - var(--side)) / 2); padding: 4px 26px 8px; }
+.touch #call-txt { font-size: 26px; white-space: nowrap; }
+.touch #call:has(#call-txt:empty) { display: none; }
+.touch #dock { display: flex; flex-direction: column; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; height: calc(206px + var(--b));
+  padding: 8px calc(8px + var(--r)) calc(8px + var(--b)) calc(8px + var(--l)); background: #0d1a45; border-top: 1px solid rgba(150,190,255,.35); }
+.t-row { display: flex; gap: 8px; }
+.t-row .seg { flex: 1; margin: 0; } .t-row .seg button { flex: 1; padding: 8px 4px; }
+.t-row > button { width: 116px; padding: 8px 4px; }
+.touch .seg button.on, .touch #t-fast.on { background: var(--acc); color: #04220f; }
+#dock[data-state=aim] .run-only, #dock:not([data-state=aim]) .aim-only { display: none; }
+.t-aim { flex: 1; display: grid; grid-template-columns: 1fr 132px; grid-template-rows: 1fr auto; gap: 6px 8px; }
+.t-read { display: flex; flex-direction: column; justify-content: center; font-size: 14px; line-height: 1.35; }
+.t-read b { font-size: 20px; color: #ffd23f; }
+.touch #t-throw { background: var(--acc); color: #04220f; font-size: 22px; }
+.t-hint { grid-column: 1 / -1; font-size: 11px; opacity: .7; text-align: center; }
+#t-calls { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-flow: row; gap: 8px; }
+#t-calls button { padding: 2px; line-height: 1.15; touch-action: none; }
+#t-calls b { display: block; font-size: 17px; } #t-calls span { font-size: 12px; opacity: .8; }
+.touch #t-calls button.on { background: var(--acc); color: #04220f; }
+.touch .card { padding: 16px; max-height: 94dvh; width: 95vw; -webkit-overflow-scrolling: touch; }
+.touch .modal { padding: var(--t) var(--r) var(--b) var(--l); }
+.touch .logo { font-size: 36px; } .touch .topbtns { top: 12px; right: 12px; } .touch .topbtns button.icon { width: 44px; height: 44px; }
+.touch .sub.t-only { display: block; font-size: 14px; margin: 8px 0 12px; }
+.touch #t-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; }
+.t-shot { text-align: left; padding: 8px 12px; } .t-shot b { display: block; font-size: 15px; } .t-shot span { font-size: 12px; opacity: .7; }
+.touch #t-build { display: block; width: 100%; margin: 12px 0; background: transparent; }
+.touch #builder { display: none; } .touch .building #builder { display: block; } .touch .building #t-list { display: none; }
+.touch .bview { margin-bottom: 14px; } .touch .bview canvas { margin: 8px auto 0; }
+.touch .cols, .touch .set { grid-template-columns: 1fr; }
+.touch #results .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; } .touch #results .btns button { padding: 8px 4px; }
+.touch .card h2 { font-size: 22px; } .touch #res-tl { height: 90px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .touch { --side: calc(270px + var(--r)); }
+  .touch #dock { left: auto; top: 0; width: var(--side); height: auto; padding-top: calc(8px + var(--t)); padding-left: 8px; border-top: 0; border-left: 1px solid rgba(150,190,255,.35); }
+  #t-calls { grid-template-columns: 1fr 1fr; } .t-row > button { width: 96px; } .t-aim { grid-template-columns: 1fr; }
+  .touch #call { top: calc(62px + var(--t)); }
+}
+
+.touch .t-help { display: block; } .touch .help .cols { display: none; }
+.touch #call { left: calc((100% - var(--side) - 92px) / 2); padding: 4px 10px 8px; } .touch #call-txt { font-size: 22px; }
+/* the lit call button says it already; keep the far end of the sheet clear */
+.touch #names, .touch #hud:has(#dock[data-state=running]) #call { display: none; }
+#t-calls { grid-auto-rows: 1fr; } #t-calls b { font-size: 15px; }

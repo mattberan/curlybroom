@@ -11,9 +11,9 @@ const R = SHEET.stoneR;
 const TEAM = { red: 0xd1202f, yellow: 0xf2c81c };
 
 export class World {
-  constructor(canvas) {
+  constructor(canvas, lite = false) { // lite: phones and tablets
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    r.setPixelRatio(Math.min(lite ? 1.75 : 2, window.devicePixelRatio));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92;
     const scene = this.scene = new THREE.Scene();
@@ -28,7 +28,7 @@ export class World {
     scene.add(new THREE.HemisphereLight(0xdde8ff, 0x1a2440, 0.7));
     const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(3, 14, 4); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
     const sc = sun.shadow.camera; sc.left = -5; sc.right = 5; sc.top = 6; sc.bottom = -6; sc.near = 1; sc.far = 40;
     sun.shadow.bias = -0.0005;
     scene.add(sun, sun.target);
