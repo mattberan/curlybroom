@@ -49,7 +49,7 @@ The menu has an overhead view of the house from the thrower's end. You click the
 The skip sets the line with the broom (A D) and shows weight by moving a glowing band up and down the sheet to the spot where the stone should stop (W S). Past the back line, the band steps through the takeout weights: hack, control, normal and peel. Q flips the turn.
 
 - **The starting call is never right.** It begins 25–50 cm off the broom and 0.6–1.5 m off on weight (or a different takeout weight). Retrying the same shot keeps your call.
-- **Sweep range, not a path.** While calling, a translucent cyan area shows where a good delivery of the call can go: one edge is nobody sweeping, the other is both sweepers hard the whole way. P hides it. Nothing is shown once the stone is thrown, and there is no unswept-path overlay anywhere in the game.
+- **Sweep range, not a path.** While calling, a translucent cyan area shows where a good delivery of the call can go: one edge is nobody sweeping, the other is both sweepers hard the whole way. P hides it. The call panel and weight label stay hidden unless Caps Lock is on. Nothing is shown once the stone is thrown, and there is no unswept-path overlay anywhere in the game.
 - **The thrower.** *Scripted*: the builder's throw becomes the thrower's mistake (its weight error and its line relative to the perfect broom), applied around whatever you call, so presets keep their meaning and every attempt is the same. *Human*: a fresh small random miss each throw.
 
 ## Scenario system

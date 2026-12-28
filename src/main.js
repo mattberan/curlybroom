@@ -48,6 +48,7 @@ let resolvedCam = 'chase';
 const fromSkip = () => resolvedCam === 'skip' || resolvedCam === 'skip low';
 let paused = true;
 let ffwd = false;
+let shotInfo = false; // Caps Lock on: show the call panel and weight label while calling the shot
 
 function applySettings() {
   game.setSettings(settings);
@@ -74,11 +75,11 @@ function loadScenario(sc) {
 function showPrompt() {
   const p = $('prompt');
   p.classList.toggle('top', game.state === 'aim');
-  if (game.state === 'aim') {
+  if (game.state === 'aim' && !shotInfo) p.innerHTML = '';
+  else if (game.state === 'aim') {
     const c = game.callAim; const side = c.x * screenSign(); const wn = weightName(c.m);
     p.innerHTML = `Call the shot — <b>${wn.n}</b> weight, <b>${c.curlSign > 0 ? 'clockwise' : 'counter-clockwise'}</b>
-      <small>Broom ${Math.abs(c.x * 100).toFixed(0)} cm ${Math.abs(c.x) < 0.01 ? 'on the centre line' : side > 0 ? 'right of centre' : 'left of centre'} (your view) · curls to your ${c.curlSign * screenSign() > 0 ? 'right' : 'left'}<br>
-      A D broom (line) · W S weight spot · Q turn · P sweep range · SPACE throw</small>`;
+      <small>Broom ${Math.abs(c.x * 100).toFixed(0)} cm ${Math.abs(c.x) < 0.01 ? 'on the centre line' : side > 0 ? 'right of centre' : 'left of centre'} (your view) · curls to your ${c.curlSign * screenSign() > 0 ? 'right' : 'left'}</small>`;
   } else if (game.state === 'ready') p.innerHTML = game.mode === 'skip'
     ? 'Press <b>SPACE</b> to throw<small>You are the skip — make calls with keys 1–6</small>'
     : `Press <b>SPACE</b> to throw<small>You are ${game.player.name} (${game.player.label}). Tap <b>W</b> to sweep, follow the skip.</small>`;
@@ -221,6 +222,10 @@ input.on('c', () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length];
 input.on('p', () => { settings.showBand = !settings.showBand; saveSettings(); });
 ['OFF', 'HARD', 'CURL', 'STRAIGHT', 'CURL_HARD', 'STRAIGHT_HARD'].forEach((k, i) =>
   input.on(String(i + 1), () => { if (game.mode !== 'sweep' && game.state === 'running') game.playerCall(k); }));
+// Follow the Caps Lock light itself rather than counting presses: macOS sends only a keydown when
+// it turns on and only a keyup when it turns off, and it may already be on when the page opens.
+for (const t of ['keydown', 'keyup', 'mousemove', 'mousedown'])
+  window.addEventListener(t, e => { if (e.getModifierState) shotInfo = e.getModifierState('CapsLock'); });
 // Shift = fast-forward, but only when pressed while a stone is already moving. Shift is also the
 // "big step" key while calling the shot, so it must not carry into the throw, and it is
 // cleared whenever the window loses focus (a missed keyup used to leave it stuck at 4x).
@@ -316,8 +321,8 @@ function poseFigures(dt) {
   k.visible = !fromSkip();
   world.aimMarker.visible = game.state === 'aim' && fromSkip();
   world.weightMarker.visible = world.aimMarker.visible;
-  // up close the floating label would cover stones; the call panel names the weight anyway
-  world.wLabel.visible = resolvedCam !== 'skip low';
+  // the label comes and goes with the call panel; up close (skip low) it would cover stones
+  world.wLabel.visible = shotInfo && resolvedCam !== 'skip low';
   if (world.aimMarker.visible) {
     const c = game.callAim, wn = weightName(c.m), hot = c.m > BACK_M + 0.01;
     world.aimMarker.position.set(c.x, 0, -T);
@@ -406,6 +411,8 @@ function hud() {
   $('st-cam').textContent = camMode === 'auto' ? `auto (${resolvedCam})` : camMode;
   $('keys').innerHTML = game.mode === 'sweep'
     ? '<b>W</b> tap = weight · <b>S</b> lift · <b>mouse</b> angle · <b>A</b>/<b>D</b> ±45° · <b>F</b> broom long-ways<br><b>Tab</b> switch sweeper · <b>C</b> camera · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu'
+    : game.state === 'aim'
+    ? '<b>A</b>/<b>D</b> broom · <b>W</b>/<b>S</b> weight · <b>Q</b> turn · <b>Space</b> throw<br><b>P</b> sweep range · <b>Caps Lock</b> shot details · <b>C</b> camera · <b>Esc</b> menu'
     : '<b>1–6</b> calls · <b>C</b> camera · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu';
   // name tags over sweepers
   const names = $('names'); let html = '';
