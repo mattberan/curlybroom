@@ -42,8 +42,10 @@ const recorder = new VoiceRecorder(audio);
 const game = new Game(settings);
 let currentSc = null;
 let camMode = 'auto';
-const CAMS = ['auto', 'chase', 'skip', 'top', 'broadcast'];
+const CAMS = ['auto', 'chase', 'skip', 'skip low', 'top', 'broadcast'];
 let resolvedCam = 'chase';
+// both skip cameras look back up the sheet from behind the house
+const fromSkip = () => resolvedCam === 'skip' || resolvedCam === 'skip low';
 let paused = true;
 let ffwd = false;
 
@@ -253,6 +255,12 @@ function updateCamera(dt) {
     }
     else tmpP.set(game.shot.aimX * 0.3, 2.5, -(T + 3.4));
     const ly = Math.max(y, T - 9); if (game.state !== 'aim') tmpL.set(x * 0.5, 0, -((ly + T) / 2 - 1));
+  } else if (mode === 'skip low') {
+    // the skip crouched behind the house, eyes just above the stones
+    const aim = game.state === 'aim';
+    const ly = aim ? Math.min(T - 1.4, T + game.callAim.m) : (Math.max(y, T - 9) + T) / 2 - 1;
+    tmpP.set((aim ? game.callAim.x : game.shot.aimX) * 0.3, 0.75, -(T + 3.2));
+    tmpL.set(aim ? 0 : x * 0.5, 0, -ly);
   } else if (mode === 'top') {
     const cy = Math.min(T, Math.max(6, y + 2)); tmpP.set(0, 10.5, -(cy - 0.6)); tmpL.set(0, 0, -cy);
   } else { tmpP.set(5.6, 4.2, -(y - 3)); tmpL.set(x, 0, -(y + 2.5)); }
@@ -263,7 +271,7 @@ function updateCamera(dt) {
   world.sun.position.set(x + 3, 14, -(y) + 4); world.sun.target.position.set(x, 0, -y);
 }
 // +1 when screen-right is +x (thrower-facing), −1 from the skip's end
-const screenSign = () => (resolvedCam === 'skip' ? -1 : 1);
+const screenSign = () => (fromSkip() ? -1 : 1);
 
 // ---------- figures ----------------------------------------------------------
 const JACKETS = { L: 0x1fae4b, R: 0xd1202f };
@@ -305,9 +313,11 @@ function poseFigures(dt) {
   }
   // skip: holds the broom at the aim point until the stone is past the far hog line
   const k = world.skipFig;
-  k.visible = resolvedCam !== 'skip';
-  world.aimMarker.visible = game.state === 'aim' && resolvedCam === 'skip';
+  k.visible = !fromSkip();
+  world.aimMarker.visible = game.state === 'aim' && fromSkip();
   world.weightMarker.visible = world.aimMarker.visible;
+  // up close the floating label would cover stones; the call panel names the weight anyway
+  world.wLabel.visible = resolvedCam !== 'skip low';
   if (world.aimMarker.visible) {
     const c = game.callAim, wn = weightName(c.m), hot = c.m > BACK_M + 0.01;
     world.aimMarker.position.set(c.x, 0, -T);
