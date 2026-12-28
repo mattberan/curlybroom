@@ -221,7 +221,11 @@ input.on('w', aimKey(c => { c.m = stepWeight(c.m, -1, input.shift); }));
 input.on('s', aimKey(c => { c.m = stepWeight(c.m, +1, input.shift); }));
 input.on('q', aimKey(c => { c.curlSign *= -1; }));
 input.on('tab', () => { if (game.mode === 'sweep') { game.setPlayer(game.partner.id); showPrompt(); } });
-input.on('c', () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length]; });
+// C steps down toward the ice, X steps back. No wrap-around, so a skip never lands in the
+// sweeper's view (the opposite end of the sheet) by pressing C once too often.
+const stepCam = d => { camMode = CAMS[Math.max(0, Math.min(CAMS.length - 1, CAMS.indexOf(camMode) + d))]; };
+input.on('c', () => stepCam(1));
+input.on('x', () => stepCam(-1));
 input.on('p', () => { settings.showBand = !settings.showBand; saveSettings(); });
 ['OFF', 'HARD', 'CURL', 'STRAIGHT', 'CURL_HARD', 'STRAIGHT_HARD'].forEach((k, i) =>
   input.on(String(i + 1), () => { if (game.mode !== 'sweep' && game.state === 'running') game.playerCall(k); }));
@@ -433,10 +437,10 @@ function hud() {
   $('st-d').textContent = scored?.active ? Math.hypot(scored.x - game.sc.target.x, scored.y - game.sc.target.y).toFixed(2) + ' m' : '—';
   $('st-cam').textContent = camMode;
   $('keys').innerHTML = game.mode === 'sweep'
-    ? '<b>W</b> tap = weight · <b>S</b> lift · <b>mouse</b> angle · <b>A</b>/<b>D</b> ±45° · <b>F</b> broom long-ways<br><b>Tab</b> switch sweeper · <b>C</b> camera · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu'
+    ? '<b>W</b> tap = weight · <b>S</b> lift · <b>mouse</b> angle · <b>A</b>/<b>D</b> ±45° · <b>F</b> broom long-ways<br><b>Tab</b> switch sweeper · <b>X</b>/<b>C</b> view · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu'
     : game.state === 'aim'
-    ? '<b>A</b>/<b>D</b> broom · <b>W</b>/<b>S</b> weight · <b>Q</b> turn · <b>Space</b> throw<br><b>P</b> sweep range · <b>Caps Lock</b> shot details · <b>C</b> camera · <b>Esc</b> menu'
-    : '<b>1–6</b> calls · <b>C</b> camera · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu';
+    ? '<b>A</b>/<b>D</b> broom · <b>W</b>/<b>S</b> weight · <b>Q</b> turn · <b>Space</b> throw<br><b>P</b> sweep range · <b>Caps Lock</b> shot details · <b>X</b>/<b>C</b> view · <b>Esc</b> menu'
+    : '<b>1–6</b> calls · <b>X</b>/<b>C</b> view · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu';
   // name tags over sweepers
   const names = $('names'); let html = '';
   for (const s of game.sweepers) {
