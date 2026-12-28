@@ -69,7 +69,7 @@ Starter library:
 Feedback after each attempt: ghost replay of your previous attempt and of the unswept stone, a sweep timeline (when and how hard you swept), and where it stopped compared with the target.
 
 ## Visuals
-Realistic sheet: pebbled, reflective ice, painted house rings, granite stones, arena lighting. Curlers are simple and stylized at first. Cameras: a chase cam behind the stone, an overhead house cam, a sweeper view, and two skip views from behind the house: standing height, and a low one just above the ice.
+Realistic sheet: pebbled, reflective ice, painted house rings, granite stones, arena lighting. Curlers are simple and stylized at first. Four views on C: sweeper (default in Sweep drills), skip (default in Skip mode), skip low (just above the ice), and see the line (low, locked onto the stone's exact current heading, for judging line rather than weight).
 
 ## Build stages (small, each one playable)
 0. **Scaffold:** Vite + Three.js, a regulation-size sheet, cameras.

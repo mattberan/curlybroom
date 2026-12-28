@@ -127,3 +127,4 @@ button.go:hover { background: #6dffb7; }
 .vmsg { min-height: 20px; font-size: 13px; margin-top: 10px; color: var(--acc); } .vmsg.bad { color: #ff9a6b; }
 
 .goal { margin-top: 6px; font-size: 13px; font-weight: 700; color: #33ff99; }
+#me.slim { width: auto; min-width: 0; }

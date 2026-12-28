@@ -42,11 +42,10 @@ const audio = new Audio();
 const recorder = new VoiceRecorder(audio);
 const game = new Game(settings);
 let currentSc = null;
-let camMode = 'auto';
-const CAMS = ['auto', 'chase', 'skip', 'skip low', 'top', 'broadcast'];
-let resolvedCam = 'chase';
-// both skip cameras look back up the sheet from behind the house
-const fromSkip = () => resolvedCam === 'skip' || resolvedCam === 'skip low';
+let camMode = 'sweeper';
+const CAMS = ['sweeper', 'skip', 'skip low', 'see the line'];
+// every view but the sweeper's looks back up the sheet from behind the house
+const fromSkip = () => camMode !== 'sweeper';
 let paused = true;
 let ffwd = false;
 let shotInfo = false; // Caps Lock on: show the call panel and weight label while calling the shot
@@ -132,7 +131,7 @@ function buildMenu() {
 }
 function startScenario(sc) {
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden');
-  camMode = game.mode === 'sweep' ? 'auto' : 'skip';
+  camMode = game.mode === 'sweep' ? 'sweeper' : 'skip';
   paused = false; loadScenario(sc);
 }
 function openMenu() { paused = true; audio.silence(); $('menu').classList.remove('hidden'); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); }
@@ -239,17 +238,27 @@ window.addEventListener('blur', () => { ffwd = false; });
 document.addEventListener('visibilitychange', () => { ffwd = false; });
 
 // ---------- camera -----------------------------------------------------------
+// The straight line the stone is on: a point and its sideways drift per metre of travel. While
+// calling the shot it's the line to your broom. It holds once the stone hits something or is
+// almost stopped, when its heading no longer means anything.
+let heldLine = null;
+function stoneLine(sh) {
+  if (game.state === 'aim') return (heldLine = { x: sh.x, y: sh.y, slope: (game.callAim.x - sh.x) / (T - sh.y) });
+  const live = sh.active && !sh.touched && sh.vy > 0.08;
+  if (live || !heldLine) heldLine = { x: sh.x, y: sh.y, slope: sh.vy > 0.01 ? sh.vx / sh.vy : 0 };
+  return heldLine;
+}
 const tmpP = new THREE.Vector3(), tmpL = new THREE.Vector3();
 function updateCamera(dt) {
   const sh = game.sim?.shooter; if (!sh) return;
   const x = sh.x, y = sh.y;
-  let mode = camMode;
-  // auto stays on the sweeper's side of the stone (so mouse left/right never flips mid-shot),
-  // rising up as the stone reaches the house
-  if (mode === 'auto') mode = 'chase';
-  resolvedCam = mode;
-  if (mode === 'chase') {
-    const up = camMode === 'auto' ? Math.min(1, Math.max(0, (y - (SHEET.hogFar - 6)) / 6)) : 0;
+  const mode = camMode;
+  if (mode !== updateCamera.mode) { updateCamera.mode = mode; updateCamera.since = 0; }
+  updateCamera.since += dt;
+  // the sweeper view stays on the sweeper's side of the stone (so mouse left/right never flips
+  // mid-shot), rising up as the stone reaches the house
+  if (mode === 'sweeper') {
+    const up = Math.min(1, Math.max(0, (y - (SHEET.hogFar - 6)) / 6));
     tmpP.set(x * 0.5, 2.7 + up * 1.6, -(y - 5.4 + up * 0.6)); tmpL.set(x, 0, -(y + 9 - up * 4.5));
   }
   else if (mode === 'skip') {
@@ -270,11 +279,17 @@ function updateCamera(dt) {
     const ly = aim ? Math.min(T - 1.4, T + game.callAim.m) : (Math.max(y, T - 9) + T) / 2 - 1;
     tmpP.set((aim ? game.callAim.x : game.shot.aimX) * 0.3, 0.75, -(T + 3.2));
     tmpL.set(aim ? 0 : x * 0.5, 0, -ly);
-  } else if (mode === 'top') {
-    const cy = Math.min(T, Math.max(6, y + 2)); tmpP.set(0, 10.5, -(cy - 0.6)); tmpL.set(0, 0, -cy);
-  } else { tmpP.set(5.6, 4.2, -(y - 3)); tmpL.set(x, 0, -(y + 2.5)); }
-  const k = 1 - Math.exp(-dt * 4);
+  } else {
+    // see the line: down on the ice, exactly on the line the stone is travelling right now, so it
+    // comes straight at you. Where the target sits left or right of it is what sweeping must fix.
+    const l = stoneLine(sh);
+    tmpP.set(l.x + l.slope * (T + 3.2 - l.y), 0.5, -(T + 3.2)); tmpL.set(l.x, 0.1, -l.y);
+  }
+  // ease into a new view, then lock on: a lagging camera would show the wrong line
+  const k = mode === 'see the line' && updateCamera.since > 1 ? 1 : 1 - Math.exp(-dt * (mode === 'see the line' ? 8 : 4));
   world.camPos.lerp(tmpP, k); world.camLook.lerp(tmpL, k);
+  const fov = mode === 'see the line' ? 34 : 55; // zoomed in: the stone starts 30 m away
+  if (Math.abs(world.camera.fov - fov) > 0.01) { world.camera.fov += (fov - world.camera.fov) * (1 - Math.exp(-dt * 6)); world.camera.updateProjectionMatrix(); }
   world.camera.position.copy(world.camPos); world.camera.lookAt(world.camLook);
   // keep the shadow camera on the action
   world.sun.position.set(x + 3, 14, -(y) + 4); world.sun.target.position.set(x, 0, -y);
@@ -325,8 +340,8 @@ function poseFigures(dt) {
   k.visible = !fromSkip();
   world.aimMarker.visible = game.state === 'aim' && fromSkip();
   world.weightMarker.visible = world.aimMarker.visible;
-  // the label comes and goes with the call panel; up close (skip low) it would cover stones
-  world.wLabel.visible = shotInfo && resolvedCam !== 'skip low';
+  // the label comes and goes with the call panel; up close (the low views) it would cover stones
+  world.wLabel.visible = shotInfo && camMode === 'skip';
   if (world.aimMarker.visible) {
     const c = game.callAim, wn = weightName(c.m), hot = c.m > BACK_M + 0.01;
     world.aimMarker.position.set(c.x, 0, -T);
@@ -385,6 +400,7 @@ function hud() {
     $('me').innerHTML = game.mode === 'sweep' ? meTemplate : `<div class="row"><span class="big">You are the skip</span></div>
       <div style="font-size:13px;line-height:1.7" id="skipcalls"></div>`;
   }
+  $('me').classList.toggle('slim', game.mode === 'skip' && camMode === 'see the line');
   if (game.mode === 'sweep') {
     $('me-name').textContent = `${me.name} · ${me.label}`;
     const [rl, rc] = role(me); $('me-role').textContent = rl; $('me-role').className = 'tag ' + rc;
@@ -406,7 +422,8 @@ function hud() {
     } else { cue.textContent = me.pressure > 0.2 ? 'Off the broom! (hold S)' : '✔ Off — watching'; cue.className = me.pressure > 0.2 ? 'bad' : 'ok'; }
     drawDial(me, want);
   } else {
-    const html = game.options().map((o, i) => `<div style="${o.key === c.key && game.state === 'running' ? 'color:#33ff99' : ''}"><b class="key">${i + 1}</b> ${o.text} <span style="opacity:.6">— ${o.sub}</span></div>`).join('');
+    const slim = camMode === 'see the line'; // keep the panel off the target
+    const html = game.options().map((o, i) => `<div style="${o.key === c.key && game.state === 'running' ? 'color:#33ff99' : ''}"><b class="key">${i + 1}</b> ${o.text}${slim ? '' : ` <span style="opacity:.6">— ${o.sub}</span>`}</div>`).join('');
     if ($('skipcalls').innerHTML !== html) $('skipcalls').innerHTML = html;
   }
   const v = sh ? Math.hypot(sh.vx, sh.vy) : 0;
@@ -414,7 +431,7 @@ function hud() {
   $('st-hog').textContent = game.sim.hogTime != null ? game.sim.hogTime.toFixed(2) + ' s' : game.state === 'running' && sh.y > 0 ? (game.sim.t).toFixed(1) + ' s…' : '—';
   const scored = scoredStone(game.sc, game.sim.stones);
   $('st-d').textContent = scored?.active ? Math.hypot(scored.x - game.sc.target.x, scored.y - game.sc.target.y).toFixed(2) + ' m' : '—';
-  $('st-cam').textContent = camMode === 'auto' ? `auto (${resolvedCam})` : camMode;
+  $('st-cam').textContent = camMode;
   $('keys').innerHTML = game.mode === 'sweep'
     ? '<b>W</b> tap = weight · <b>S</b> lift · <b>mouse</b> angle · <b>A</b>/<b>D</b> ±45° · <b>F</b> broom long-ways<br><b>Tab</b> switch sweeper · <b>C</b> camera · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu'
     : game.state === 'aim'
