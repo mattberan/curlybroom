@@ -1,3 +1,4 @@
+// What counts as making each shot is in goals.js (win / aimAt / targetR below).
 // Preset throws. Every attempt of a scenario is identical — only your sweeping changes.
 // Throws are described relative to a perfect shot so they stay valid when the ice is re-tuned:
 //   weightErr: metres past (+) / short of (−) the intended rest point, unswept.
@@ -18,13 +19,13 @@ export const SCENARIOS = [
   },
   {
     id: 'light', group: 'Weight', title: 'Light Draw',
-    lesson: 'Thrown nearly 3 m light — more than the usual intentional short. Sweep hard and EARLY — sweeping a fast stone buys distance cheaply.',
-    kind: 'draw', target: { x: 0, y: T }, weightErr: -2.7, lineErr: 0, rot: 2.5, curlSign: 1, stones: [],
+    lesson: 'Thrown 2 m light, more than the usual intentional short. Sweep hard and EARLY — sweeping a fast stone buys distance cheaply.',
+    kind: 'draw', target: { x: 0, y: T }, weightErr: -2.0, lineErr: 0, rot: 2.5, curlSign: 1, stones: [],
   },
   {
     id: 'heavy', group: 'Weight', title: 'Heavy Draw',
     lesson: 'Thrown 0.8 m heavy. Sweeping can never slow a stone. Stay off, and learn to recognise it early.',
-    kind: 'draw', target: { x: 0, y: T }, weightErr: 0.8, lineErr: 0, rot: 2.5, curlSign: 1, stones: [],
+    kind: 'draw', target: { x: 0, y: T }, weightErr: 0.8, lineErr: 0, rot: 2.5, curlSign: 1, stones: [], win: 'off',
   },
   {
     id: 'overcurl', group: 'Line', title: 'Too Much Curl',
@@ -34,12 +35,12 @@ export const SCENARIOS = [
   {
     id: 'undercurl', group: 'Line', title: 'Not Enough Curl',
     lesson: 'Thrown wide. The sweeper who pushes TOWARD the curl ("Curl!") drags it in earlier. Directional sweeping at 45° is the tool here.',
-    kind: 'draw', target: { x: 0.3, y: T - 0.3 }, weightErr: -1.6, lineErr: -0.35, rot: 2.5, curlSign: 1, stones: [],
+    kind: 'draw', target: { x: 0.3, y: T - 0.3 }, weightErr: -1.6, lineErr: -0.25, rot: 2.5, curlSign: 1, stones: [],
   },
   {
     id: 'spinfast', group: 'Spin', title: 'Too Much Spin',
     lesson: 'Released with ~5 rotations. It runs straight for a long time and curls late and little. Help it curl.',
-    kind: 'draw', target: { x: 0.2, y: T }, weightErr: -1.6, lineErr: 0, rot: 5, curlSign: -1, stones: [], spinThrowAs: 2.5,
+    kind: 'draw', target: { x: 0.2, y: T }, weightErr: -1.6, lineErr: 0.1, rot: 5, curlSign: -1, stones: [], spinThrowAs: 2.5,
   },
   {
     id: 'spinslow', group: 'Spin', title: 'Not Enough Spin',
@@ -55,13 +56,13 @@ export const SCENARIOS = [
   {
     id: 'freeze', group: 'Contact', title: 'Freeze',
     lesson: 'Stop touching the yellow stone. A freeze is all weight — judge it, and stop sweeping the instant it\'s there.',
-    kind: 'draw', target: { x: 0.25, y: T + 0.25 - 2 * R }, weightErr: -1.5, lineErr: 0, rot: 2.5, curlSign: 1,
-    stones: [{ id: 'y1', team: 'yellow', x: 0.25, y: T + 0.25 }],
+    kind: 'draw', target: { x: 0.25, y: T + 0.25 - 2 * R }, weightErr: -1.3, lineErr: 0.05, rot: 2.5, curlSign: 1,
+    stones: [{ id: 'y1', team: 'yellow', x: 0.25, y: T + 0.25 }], win: 'freeze',
   },
   {
     id: 'tapback', group: 'Contact', title: 'Tap-Back',
-    lesson: 'Gently tap the yellow stone back out of the 4-foot. Too much and you roll out; too little and it stays.',
-    kind: 'draw', target: { x: -0.35, y: T + 0.4 }, weightErr: -1.8, lineErr: 0, rot: 2.5, curlSign: -1,
+    lesson: 'Hit the yellow stone square and push it back out of the 4-foot. Yours stops where it hits. Too light and theirs stays; off-centre and yours rolls away.',
+    kind: 'draw', win: 'tapback', target: { x: -0.35, y: T - 0.4 - 2 * R }, weightErr: 0.4, lineErr: 0.25, rot: 2.5, curlSign: -1,
     stones: [{ id: 'y1', team: 'yellow', x: -0.35, y: T - 0.4 }], aimAt: 'y1',
   },
   {
@@ -72,8 +73,8 @@ export const SCENARIOS = [
   },
   {
     id: 'raise', group: 'Contact', title: 'Raise',
-    lesson: 'Bump your own red guard up into the house. Weight decides where it ends up.',
-    kind: 'draw', target: { x: 0.1, y: T - 0.5 }, weightErr: -2.2, lineErr: 0, rot: 2.5, curlSign: 1,
+    lesson: 'Bump your own red guard up into the big green zone. Weight decides how far it goes, line decides where.',
+    kind: 'draw', win: 'raise', targetR: 0.8, target: { x: 0.1, y: T - 0.5 }, weightErr: -1.0, lineErr: 0, rot: 2.5, curlSign: 1,
     stones: [{ id: 'r1', team: 'red', x: 0.1, y: T - 4.2 }], aimAt: 'r1',
   },
   // ---- busy houses: traffic to get around ----
@@ -165,7 +166,7 @@ export function randomEnd(seed = (Math.random() * 1e9) | 0, settings = DEFAULT_S
         id: `random-${seed}`, group: 'Random end', title: `Busy End #${seed % 10000}`, seed,
         lesson: `${stones.length} stones in play. Get it to the green spot without touching anything — ${v.curlSign > 0 ? 'clockwise' : 'counter-clockwise'} is the open route.`,
         kind: 'draw', target: { x: +v.tx.toFixed(2), y: +v.ty.toFixed(2) },
-        weightErr, lineErr, rot: 2.5, curlSign: v.curlSign, stones,
+        weightErr, lineErr, rot: 2.5, curlSign: v.curlSign, stones, win: 'clean',
       };
       if (v.minGap < 0.05) continue;
       const g = new Game(settings); g.load(sc); for (const s of g.sweepers) s.ai = true; g.start();

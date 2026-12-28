@@ -3,6 +3,7 @@
 // result is a normal deterministic scenario: the same throw every attempt.
 import { SHEET, IN_PLAY_Y, makeStone, makeThrow, solveAim, simulateSolo, Sim } from './physics.js';
 import { weightName } from './game.js';
+import { greenR } from './goals.js';
 
 const T = SHEET.teeY, R = SHEET.stoneR, W = SHEET.width;
 const VIEW = { top: SHEET.backY + 0.35, bot: T - 7.1 };   // sim y range shown
@@ -51,7 +52,7 @@ export class Builder {
   }
   fresh() {
     const s = { v: 3, target: { x: 0, y: T }, broom: { x: 1.2, y: T }, curlSign: -1, rot: 2.5, weightErr: -1.3, hitWeight: 18,
-      kind: 'draw', challenge: 'none', stones: [], seed: 1, preset: null, aimAt: null };
+      kind: 'draw', challenge: 'none', stones: [], seed: 1, preset: null, aimAt: null, win: null, targetR: null };
     this.s = s; this.autoBroom(); return s;
   }
   // ---- coordinates (canvas px <-> sim m). Thrower's view: +x right, house at the top.
@@ -103,7 +104,7 @@ export class Builder {
   applyChallenge(fromChip = false) {
     const s = this.s, ice = this.getIce();
     if (s.challenge === 'preset') return;
-    s.kind = 'draw'; s.aimAt = null; s.stones = [];
+    s.kind = 'draw'; s.aimAt = null; s.win = s.challenge === 'freeze' ? 'freeze' : null; s.targetR = null; s.stones = [];
     const tgt = s.target;
     const path = (t = s.target) => simulateSolo(ice, makeThrow(ice, { aimX: solveAim(ice, { target: t, weight: t.y - T, rot: 2.5, curlSign: s.curlSign }), weight: t.y - T, rot: 2.5, curlSign: s.curlSign }), null, { path: true, pathEvery: 6 }).path;
     const xAt = (pts, y) => (pts.find(p => p[1] >= y) || pts[pts.length - 1])[0];
@@ -159,7 +160,7 @@ export class Builder {
     Object.assign(this.s, {
       target: { ...sc.target }, broom: { x: r2(ax), y: T }, curlSign: sc.curlSign, rot: sc.rot,
       kind: sc.kind, weightErr: sc.kind === 'hit' ? -1.3 : sc.weightErr, hitWeight: sc.kind === 'hit' ? r2(sc.weightErr + sc.target.y - T) : 18,
-      stones: sc.stones.map(s => ({ ...s })), aimAt: sc.aimAt || null, challenge: 'preset',
+      stones: sc.stones.map(s => ({ ...s })), aimAt: sc.aimAt || null, win: sc.win || null, targetR: sc.targetR || null, challenge: 'preset',
       preset: { id: sc.id, group: sc.group, title: sc.title, lesson: sc.lesson, seed: sc.seed },
     });
     this.changed();
@@ -171,10 +172,10 @@ export class Builder {
     const ch = CHALLENGES.find(c => c.id === s.challenge);
     const wTxt = s.kind === 'hit' ? `${weightName(s.hitWeight).n}` : `${Math.abs(s.weightErr).toFixed(1)} m ${s.weightErr < 0 ? 'light' : 'heavy'}`;
     return {
-      id: 'b-' + JSON.stringify([s.target, s.broom, s.curlSign, s.rot, this.weight, s.stones]),
+      id: 'b-' + JSON.stringify([s.win, s.targetR, s.target, s.broom, s.curlSign, s.rot, this.weight, s.stones]),
       group: p ? p.group : 'Your throw', title: p ? p.title : (ch && ch.id !== 'none' ? ch.n : 'Custom throw'),
       lesson: p ? p.lesson : `${s.curlSign > 0 ? 'Clockwise' : 'Counter-clockwise'}, ${s.rot.toFixed(1)} rotations, ${wTxt}. Same throw every attempt.`,
-      kind: s.kind, target: { ...s.target }, stones: s.stones.map(o => ({ ...o })), aimAt: s.aimAt, rot: s.rot, curlSign: s.curlSign,
+      kind: s.kind, target: { ...s.target }, stones: s.stones.map(o => ({ ...o })), aimAt: s.aimAt, win: s.win, targetR: s.targetR, rot: s.rot, curlSign: s.curlSign,
       weightErr: s.weightErr, lineErr: 0, called, presetId: p?.id, seed: p?.seed,
     };
   }
@@ -219,7 +220,7 @@ export class Builder {
     g.strokeStyle = 'rgba(29,63,143,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(this.aimX), Y(T)); g.stroke();
     }
     // target
-    g.fillStyle = 'rgba(17,184,100,.3)'; g.strokeStyle = '#11b864'; g.lineWidth = 2.5; g.beginPath(); g.arc(X(s.target.x), Y(s.target.y), 0.25 * sc, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(17,184,100,.3)'; g.strokeStyle = '#11b864'; g.lineWidth = 2.5; g.beginPath(); g.arc(X(s.target.x), Y(s.target.y), greenR(s) * sc, 0, 7); g.fill(); g.stroke();
     // stones (as placed; faded copies where the unswept throw leaves them)
     const stone = (x, y, team, a) => { g.globalAlpha = a; g.fillStyle = '#6b6f78'; g.beginPath(); g.arc(X(x), Y(y), R * sc, 0, 7); g.fill(); g.fillStyle = team === 'red' ? '#d1202f' : '#f2c81c'; g.beginPath(); g.arc(X(x), Y(y), R * sc * 0.62, 0, 7); g.fill(); g.globalAlpha = 1; };
     s.stones.forEach(o => stone(o.x, o.y, o.team, 1));

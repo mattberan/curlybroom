@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SHEET, DT, DEFAULT_SETTINGS } from './physics.js';
-import { Game, SWEEPERS, TARGET_R, weightName, stepWeight, BACK_M } from './game.js';
+import { Game, SWEEPERS, weightName, stepWeight, BACK_M } from './game.js';
+import { goalText, goalType, greenR, scoredStone } from './goals.js';
 import { SCENARIOS, randomEnd } from './scenarios.js';
 import { Builder, CHALLENGES } from './builder.js';
 const PRESETS = SCENARIOS;
@@ -66,6 +67,8 @@ function loadScenario(sc) {
   $('scn-grp').textContent = sc.group + (settings.teaching ? ' · TEACHING MODE' : '');
   $('scn-ttl').textContent = sc.title;
   $('scn-lesson').textContent = sc.lesson;
+  $('scn-goal').textContent = 'To win: ' + goalText(sc, game.mode);
+  world.target.scale.setScalar(greenR(sc) / 0.25);
   world.target.position.set(sc.target.x, 0.004, -sc.target.y);
   lastCallKey = null;
   $('results').classList.add('hidden');
@@ -91,7 +94,7 @@ function buildMenu() {
   const seg = (id, cb) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
     $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v);
   });
-  seg('opt-mode', v => { game.mode = v; $('opt-me-wrap').classList.toggle('hidden', v !== 'sweep'); $('menu').classList.toggle('mode-skip', v === 'skip'); syncThrower(); });
+  seg('opt-mode', v => { game.mode = v; $('opt-me-wrap').classList.toggle('hidden', v !== 'sweep'); $('menu').classList.toggle('mode-skip', v === 'skip'); syncThrower(); syncBuilderUI(); });
   const syncThrower = () => {
     game.thrower = settings.thrower;
     builder.bare = game.mode === 'skip' && settings.thrower === 'human'; builder.draw();
@@ -149,7 +152,7 @@ function syncBuilderUI() {
   const s = builder.s, hit = s.kind === 'hit', w = $('b-w');
   w.min = hit ? 2 : -4; w.max = hit ? 30 : 3; w.step = hit ? 0.5 : 0.1;
   w.value = hit ? s.hitWeight : s.weightErr; $('b-r').value = s.rot;
-  $('b-wv').textContent = hit ? `${weightName(s.hitWeight).n} (takeout)` : Math.abs(s.weightErr) < 0.05 ? 'right on the target' : `${Math.abs(s.weightErr).toFixed(1)} m ${s.weightErr < 0 ? 'light' : 'heavy'} — the sweepers make up the rest`;
+  $('b-wv').textContent = hit ? `${weightName(s.hitWeight).n} (takeout)` : Math.abs(s.weightErr) < 0.05 ? 'right on the target' : `${Math.abs(s.weightErr).toFixed(1)} m ${s.weightErr < 0 ? 'light — the sweepers make up the rest' : 'heavy'}`;
   $('b-rv').textContent = `${s.rot.toFixed(1)} rotations`;
   w.parentElement.querySelector('.scale').innerHTML = hit ? '<span>hack</span><span>control</span><span>peel</span>' : '<span>light</span><span>on target</span><span>heavy</span>';
   const inf = builder.info;
@@ -162,6 +165,7 @@ function syncBuilderUI() {
   $('b-chd').textContent = c ? c.d : '';
   $('b-pre').querySelectorAll('button').forEach(b => b.classList.toggle('on', s.preset && (b.dataset.v === s.preset.id || (b.dataset.v === 'busy' && s.preset.seed != null))));
   $('b-lesson').textContent = s.preset ? `${s.preset.title}: ${s.preset.lesson}` : '';
+  $('b-goal').textContent = 'To win: ' + goalText(s, game.mode);
 }
 
 function openSettings() {
@@ -362,10 +366,11 @@ function hud() {
   if (game.state === 'ready' || game.state === 'aim') $('call-txt').textContent = '';
   if (game.state === 'done' && hud.doneFor !== game.result) {
     hud.doneFor = game.result;
+    const inGreen = ['green', 'clean', 'raise', 'tapback'].includes(goalType(game.sc, game.mode));
     $('call-txt').className = game.success ? 'c-CURL' : 'c-OFF';
-    $('call-txt').textContent = game.success ? 'IN THE GREEN!' : 'MISSED.';
-    $('call-sub').textContent = game.success ? 'Nice sweeping 🎉' : '';
-    if (game.success) audio.say('Yes! In the green!', 'in-the-green');
+    $('call-txt').textContent = game.success ? (inGreen ? 'IN THE GREEN!' : 'MADE IT!') : 'MISSED.';
+    $('call-sub').textContent = game.success ? 'Nice sweeping' : '';
+    if (game.success && inGreen) audio.say('Yes! In the green!', 'in-the-green');
   }
 
   const me = game.player, partner = game.partner;
@@ -407,7 +412,8 @@ function hud() {
   const v = sh ? Math.hypot(sh.vx, sh.vy) : 0;
   $('st-v').textContent = v.toFixed(2);
   $('st-hog').textContent = game.sim.hogTime != null ? game.sim.hogTime.toFixed(2) + ' s' : game.state === 'running' && sh.y > 0 ? (game.sim.t).toFixed(1) + ' s…' : '—';
-  $('st-d').textContent = sh && sh.active ? Math.hypot(sh.x - game.sc.target.x, sh.y - game.sc.target.y).toFixed(2) + ' m' : '—';
+  const scored = scoredStone(game.sc, game.sim.stones);
+  $('st-d').textContent = scored?.active ? Math.hypot(scored.x - game.sc.target.x, scored.y - game.sc.target.y).toFixed(2) + ' m' : '—';
   $('st-cam').textContent = camMode === 'auto' ? `auto (${resolvedCam})` : camMode;
   $('keys').innerHTML = game.mode === 'sweep'
     ? '<b>W</b> tap = weight · <b>S</b> lift · <b>mouse</b> angle · <b>A</b>/<b>D</b> ±45° · <b>F</b> broom long-ways<br><b>Tab</b> switch sweeper · <b>C</b> camera · <b>R</b> retry · <b>Shift</b> fast · <b>Esc</b> menu'
@@ -469,7 +475,7 @@ function drawMini() {
   dots(game.ghost, 'rgba(110,120,140,.6)', 1.8);
   dots(game.trail, '#c8202f', 2);
   const tg = game.sc.target;
-  g.fillStyle = 'rgba(17,184,100,.25)'; g.strokeStyle = '#11b864'; g.lineWidth = 2; g.beginPath(); g.arc(X(tg.x), Y(tg.y), TARGET_R * s, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(17,184,100,.25)'; g.strokeStyle = '#11b864'; g.lineWidth = 2; g.beginPath(); g.arc(X(tg.x), Y(tg.y), greenR(game.sc) * s, 0, 7); g.fill(); g.stroke();
   for (const st of game.sim.stones) if (st.active) {
     g.fillStyle = '#666'; g.beginPath(); g.arc(X(st.x), Y(st.y), R * s, 0, 7); g.fill();
     g.fillStyle = st.team === 'red' ? '#d1202f' : '#f2c81c'; g.beginPath(); g.arc(X(st.x), Y(st.y), R * s * 0.6, 0, 7); g.fill();
@@ -489,27 +495,17 @@ function showResults() {
   const r = game.result, sc = game.sc; const sh = game.sim.shooter;
   const cs = game.shot.curlSign;
   const lines = [];
-  let head;
-  const why = { boards: 'hit the boards', back: 'went through the back', hog: 'didn\'t reach the hog line (hogged)' };
-  const aimed = sc.aimAt ? game.sim.stones.find(s => s.id === sc.aimAt) : null;
-  if (sc.kind === 'hit') {
-    const tgt = game.sim.stones.find(s => !s.shooter);
-    head = tgt && !tgt.active ? 'Takeout made' : 'Missed the takeout';
-    if (r.out.length) lines.push(`Stones removed: ${r.out.map(o => o.id === 'shooter' ? 'your shooter' : 'yellow').join(', ')}.`);
-  } else if (aimed) {
-    const d = aimed.active ? Math.hypot(aimed.x - sc.target.x, aimed.y - sc.target.y) : null;
-    head = d == null ? 'Knocked it out of play' : d < 0.3 ? 'Nailed it' : `${(d * 100).toFixed(0)} cm from the target`;
-    lines.push(`The ${aimed.team} stone finished ${d == null ? 'out of play' : (d * 100).toFixed(0) + ' cm from the green target'}.`);
-  } else if (r.shooterOut) {
+  const type = goalType(sc, game.mode);
+  let head = r.head;
+  if (!r.success && r.shooterOut && type !== 'raise') {
+    const why = { boards: 'hit the boards', back: 'went through the back', hog: 'didn\'t reach the hog line (hogged)' };
     head = `Out — ${why[r.shooterOut]}`;
-  } else {
-    head = r.dist < 0.15 ? 'Right on it' : `${(r.dist * 100).toFixed(0)} cm from the target`;
+  }
+  if (!r.success) lines.push(`To win: ${goalText(sc, game.mode)}`);
+  if (type === 'takeout' && r.out.length) lines.push(`Stones removed: ${r.out.map(o => o.id === 'shooter' ? 'your shooter' : 'yellow').join(', ')}.`);
+  if ((type === 'green' || type === 'clean') && !r.shooterOut) {
     const ud = Math.hypot(r.unswept.x - sc.target.x, r.unswept.y - sc.target.y);
     lines.push(`Unswept, this throw finishes <b>${(ud * 100).toFixed(0)} cm</b> away. You finished <b>${(r.dist * 100).toFixed(0)} cm</b> away.`);
-  }
-  if (sc.id === 'freeze') {
-    const y1 = game.sim.stones.find(s => s.id === 'y1');
-    if (sh.active && y1.active) { const gap = Math.hypot(sh.x - y1.x, sh.y - y1.y) - 2 * R; lines.push(gap < 0.01 ? '<b>Frozen — touching!</b>' : `Gap to the yellow: <b>${(gap * 100).toFixed(0)} cm</b>.`); }
   }
   if (r.rest && !r.shooterOut && !r.touched) {
     const toward = r.gainX * cs > 0;
@@ -518,7 +514,6 @@ function showResults() {
   if (r.hogTime) lines.push(`Hog-to-hog: <b>${r.hogTime.toFixed(2)} s</b>.`);
   if (r.compliance != null && game.mode === 'sweep') lines.push(`You were on the skip's call <b>${Math.round(r.compliance * 100)}%</b> of the time.`);
   if (settings.teaching) lines.push('<i>Teaching mode was on — effects were exaggerated.</i>');
-  if (r.success) head = '🎉 In the green! ' + (sc.kind === 'hit' ? '— takeout made' : '');
   if (game.mode === 'skip' && game.thrown) {
     const t = game.thrown, cm = game.callAim.m;
     lines.unshift(`You called <b>${weightName(cm).n}</b> weight; the thrower delivered ${Math.abs(t.weight - cm).toFixed(1)} m ${t.weight < cm ? 'light' : 'heavy'} and ${Math.abs((t.aimX - game.callAim.x) * 100).toFixed(0)} cm off your broom.`);
@@ -595,7 +590,10 @@ window.addEventListener('resize', resize);
 resize();
 applySettings();
 buildMenu();
-builder.changed(); loadScenario(builder.scenario());
+// a drill saved in the browser may be an older version of itself: load the current one
+const savedDrill = PRESETS.find(p => p.id === builder.s.preset?.id);
+if (savedDrill) builder.loadPreset(savedDrill); else builder.changed();
+loadScenario(builder.scenario());
 paused = true;
 // render a pretty backdrop behind the menu
 world.syncStones(game.sim.stones); poseFigures(0.016); world.camPos.set(3.5, 2.2, -(T - 7)); world.camLook.set(0, 0, -T);

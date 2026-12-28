@@ -1,5 +1,6 @@
 // Game logic: scenario setup, sweepers, the AI skip, recording. No rendering here.
 import { SHEET, DT, makeIce, makeThrow, makeStone, Sim, simulateSolo, solveAim, sweepForces } from './physics.js';
+import { judge, needsContact, contactError } from './goals.js';
 
 const R = SHEET.stoneR;
 
@@ -10,8 +11,6 @@ export const SWEEPERS = [
   { id: 'L', name: 'Green', side: +1, push: -1, label: "skip's left" },
   { id: 'R', name: 'Red', side: -1, push: +1, label: "skip's right" },
 ];
-
-export const TARGET_R = 0.25; // the green zone
 
 // Weight a skip calls = metres past (+) / short of (−) the far tee line where the stone should
 // stop. Draw weights are a spot on the ice (the skip points the broom at it); takeout weights
@@ -194,13 +193,22 @@ export class Game {
   }
 
   forcesForPlan(plan) {
-    return sweepForces(this.ice, plan.map(p => ({ effort: p.pressure, angle: p.angle, mode: p.mode })));
+    // tired sweepers move the stone less, so the skip has to count on less
+    return sweepForces(this.ice, plan.map(p => {
+      const s = this.sweepers.find(s => s.id === p.id);
+      return { effort: p.pressure * (0.45 + 0.55 * s.stamina), angle: p.angle, mode: p.mode };
+    }));
   }
 
   evaluate(stone, plan) {
     const forces = this.forcesForPlan(plan);
     const sc = this.sc;
     const aimStone = sc.aimAt;
+    if (needsContact(sc)) { // play the hit out: what matters is where the struck stone goes
+      const sim = new Sim(this.ice, this.sim.stones.map(cloneStone));
+      while (sim.anyMoving && sim.t < 40) sim.step(forces);
+      return contactError(sc, sim.stones);
+    }
     const obstacles = this.sim.stones.filter(s => s.active && !s.shooter && s.id !== aimStone);
     let pen = 0;
     const hit = sc.kind === 'hit';
@@ -321,11 +329,7 @@ export class Game {
     }
     res.compliance = this.compliance.total ? this.compliance.good / this.compliance.total : null;
     res.touched = sh?.touched;
-    // success = the right stone finished in the green zone (or the takeout was made)
-    const aimed = sc.aimAt ? this.sim.stones.find(s => s.id === sc.aimAt) : null;
-    if (sc.kind === 'hit') res.success = this.sim.stones.filter(s => !s.shooter).every(s => !s.active);
-    else if (aimed) res.success = aimed.active && Math.hypot(aimed.x - sc.target.x, aimed.y - sc.target.y) < TARGET_R;
-    else res.success = !!sh?.active && res.dist < TARGET_R;
+    Object.assign(res, judge(sc, this.mode, this.sim.stones, res.gainY)); // success, head
     this.success = res.success;
     this.result = res;
     if (sh) this.trail.push([sh.x, sh.y]);

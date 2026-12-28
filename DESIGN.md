@@ -45,6 +45,9 @@ OFF · SWEEP! (both) · "<name>! CURL!" (primary sweeps 45° toward the curl) ·
 ## Shot builder (the menu)
 The menu has an overhead view of the house from the thrower's end. You click the target, then the skip's broom (where the thrower aims; you usually aim outside the target and let it curl in). Drag anything to move it. Turn is a switch, and weight (light ↔ heavy relative to the target) and spin are sliders. The unswept path is drawn live, including what it hits, and a dotted ring shows the perfect broom. The challenges are Open ice, Button, Block, Sneak around, Takeout, Freeze and Full house; each places stones relative to the target and the line. The classic drills are presets that load into the builder. Every built throw is deterministic.
 
+## Win conditions
+The rule, the "To win" text and the AI skip's objective all come from `src/goals.js`. The green ring is the scoring zone, normally 25 cm in radius. Freeze, Tap-Back, Raise, Heavy Draw and takeouts have their own rules. `test/goals.test.js` plays every drill the way the menu loads it: following the skip must win, for the AI crew and for an imperfect player on either broom.
+
 ## Skip mode: calling the shot
 The skip sets the line with the broom (A D) and shows weight by moving a glowing band up and down the sheet to the spot where the stone should stop (W S). Past the back line, the band steps through the takeout weights: hack, control, normal and peel. Q flips the turn.
 

@@ -125,3 +125,5 @@ button.go:hover { background: #6dffb7; }
 .vmeter { width: 140px; height: 8px; background: rgba(0,0,0,.35); border-radius: 4px; overflow: hidden; }
 .vmeter div { height: 100%; width: 0; background: linear-gradient(90deg, #33ff99, #ffe14a 70%, #ff6b4a); }
 .vmsg { min-height: 20px; font-size: 13px; margin-top: 10px; color: var(--acc); } .vmsg.bad { color: #ff9a6b; }
+
+.goal { margin-top: 6px; font-size: 13px; font-weight: 700; color: #33ff99; }
