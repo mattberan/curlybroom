@@ -203,11 +203,11 @@ export class Builder {
     const g = this.cv.getContext('2d'), cw = this.cv.width, chh = this.cv.height, s = this.s, sc = this.scale;
     const X = x => this.X(x), Y = y => this.Y(y);
     g.fillStyle = '#e6eef6'; g.fillRect(0, 0, cw, chh);
-    const rc = ['#1f4fb8', '#f4f7fa', '#c8202f', '#f4f7fa'];
+    const rc = ['#1d3fa6', '#f4f7fa', '#c4202e', '#f4f7fa'];
     SHEET.rings.forEach((rr, i) => { g.fillStyle = rc[i]; g.beginPath(); g.arc(X(0), Y(T), rr * sc, 0, 7); g.fill(); });
     g.strokeStyle = '#1b2a4a'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), chh); g.moveTo(0, Y(T)); g.lineTo(cw, Y(T)); g.moveTo(0, Y(SHEET.backY)); g.lineTo(cw, Y(SHEET.backY)); g.stroke();
-    g.strokeStyle = '#c8202f'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(cw, Y(SHEET.hogFar)); g.stroke();
+    g.strokeStyle = '#2a2f3d'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(cw, Y(SHEET.hogFar)); g.stroke();
     g.fillStyle = '#7a8aa8'; g.font = '600 11px system-ui'; g.fillText('HOG LINE', 6, Y(SHEET.hogFar) - 5);
     // Skip mode with a human thrower: you call the shot on the ice, so the menu shows only the
     // target and the stones: no broom, no perfect-broom hint, no path.

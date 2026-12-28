@@ -488,11 +488,11 @@ function drawMini() {
   const s = Math.min(Wd / SHEET.width, Hd / (top - bot));
   const X = x => Wd / 2 + x * s, Y = y => (top - y) * s;
   g.fillStyle = '#dfe9f3'; g.fillRect(0, 0, Wd, Hd);
-  const rc = ['#1f4fb8', '#f4f7fa', '#c8202f', '#f4f7fa'];
+  const rc = ['#1d3fa6', '#f4f7fa', '#c4202e', '#f4f7fa'];
   SHEET.rings.forEach((rr, i) => { g.fillStyle = rc[i]; g.beginPath(); g.arc(X(0), Y(T), rr * s, 0, 7); g.fill(); });
   g.strokeStyle = '#1b2a4a'; g.lineWidth = 1;
   g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), Hd); g.moveTo(0, Y(T)); g.lineTo(Wd, Y(T)); g.moveTo(0, Y(SHEET.backY)); g.lineTo(Wd, Y(SHEET.backY)); g.stroke();
-  g.strokeStyle = '#c8202f'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(Wd, Y(SHEET.hogFar)); g.stroke();
+  g.strokeStyle = '#2a2f3d'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, Y(SHEET.hogFar)); g.lineTo(Wd, Y(SHEET.hogFar)); g.stroke();
   const dots = (arr, col, rad) => { g.fillStyle = col; for (const [x, y] of arr || []) if (y > bot - 1) { g.beginPath(); g.arc(X(x), Y(y), rad, 0, 7); g.fill(); } };
   if (bandOn()) {
     const b = game.aimBand(); g.fillStyle = 'rgba(64,200,240,.3)'; g.beginPath();
@@ -525,7 +525,7 @@ function showResults() {
   const type = goalType(sc, game.mode);
   let head = r.head;
   if (!r.success && r.shooterOut && type !== 'raise') {
-    const why = { boards: 'hit the boards', back: 'went through the back', hog: 'didn\'t reach the hog line (hogged)' };
+    const why = { boards: 'went over the side line', back: 'went through the back', hog: 'didn\'t reach the hog line (hogged)' };
     head = `Out — ${why[r.shooterOut]}`;
   }
   if (!r.success) lines.push(`To win: ${goalText(sc, game.mode)}`);

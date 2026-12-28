@@ -7,17 +7,21 @@ export const SHEET_LEN = SHEET.endY - SHEET.startY;
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 // Paint the sheet in sim coordinates (x lateral, y down-sheet) onto a canvas.
-export function iceCanvas({ logos = true } = {}) {
-  const W = Math.round(SHEET.width * PPM), H = Math.round(SHEET_LEN * PPM);
+// The canvas is one sheet pitch (5 m) wide, so neighbouring sheets meet at a thin side line.
+// swap: the red house of every other sheet.
+const PITCH = 5;
+export function iceCanvas({ logos = true, swap = false } = {}) {
+  const [outer, inner] = swap ? ['#c4202e', '#1d3fa6'] : ['#1d3fa6', '#c4202e'];
+  const W = Math.round(PITCH * PPM), H = Math.round(SHEET_LEN * PPM);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const X = x => (x + SHEET.width / 2) * PPM, Y = y => (SHEET.endY - y) * PPM;
+  const X = x => (x + PITCH / 2) * PPM, Y = y => (SHEET.endY - y) * PPM;
 
   // base ice: very slightly blue-white with subtle mottling
-  g.fillStyle = '#e9f1f7'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#f1f4f6'; g.fillRect(0, 0, W, H);
   const r = rng(7);
   for (let i = 0; i < 2600; i++) {
-    g.fillStyle = `rgba(${180 + r() * 40},${200 + r() * 30},${225 + r() * 30},${0.05 + r() * 0.06})`;
+    g.fillStyle = `rgba(${180 + r() * 40},${200 + r() * 30},${225 + r() * 30},${0.015 + r() * 0.025})`;
     const s = 6 + r() * 40; g.beginPath(); g.ellipse(r() * W, r() * H, s, s * (0.4 + r()), r() * 3, 0, 7); g.fill();
   }
   // skate-free scratches from previous ends (very faint)
@@ -25,8 +29,8 @@ export function iceCanvas({ logos = true } = {}) {
   for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 30, y + (r() - 0.5) * 120); g.stroke(); }
 
   const house = (ty) => {
-    const rings = [[SHEET.rings[0], '#1f4fb8'], [SHEET.rings[1], '#f4f7fa'], [SHEET.rings[2], '#c8202f'], [SHEET.rings[3], '#f4f7fa']];
-    for (const [rad, col] of rings) { g.fillStyle = col; g.globalAlpha = 0.92; g.beginPath(); g.arc(X(0), Y(ty), rad * PPM, 0, 7); g.fill(); }
+    const rings = [[SHEET.rings[0], outer], [SHEET.rings[1], '#f4f7fa'], [SHEET.rings[2], inner], [SHEET.rings[3], '#f4f7fa']];
+    for (const [rad, col] of rings) { g.fillStyle = col; g.globalAlpha = 0.97; g.beginPath(); g.arc(X(0), Y(ty), rad * PPM, 0, 7); g.fill(); }
     g.globalAlpha = 1;
   };
   house(SHEET.teeY); house(SHEET.nearTee);
@@ -42,7 +46,8 @@ export function iceCanvas({ logos = true } = {}) {
   const line = (y, w, col) => { g.fillStyle = col; g.fillRect(0, Y(y) - (w * PPM) / 2, W, w * PPM); };
   line(SHEET.teeY, 0.013, '#1b2a4a'); line(SHEET.nearTee, 0.013, '#1b2a4a');
   line(SHEET.backY, 0.013, '#1b2a4a'); line(SHEET.nearBack, 0.013, '#1b2a4a');
-  line(SHEET.hogFar, 0.102, '#c8202f'); line(0, 0.102, '#c8202f');
+  line(SHEET.hogFar, 0.102, '#2a2f3d'); line(0, 0.102, '#2a2f3d');
+  g.fillStyle = '#3a4152'; for (const x of [0, W - 1]) g.fillRect(x, 0, 1, H); // side lines
   // centre line between hacks
   g.fillStyle = '#1b2a4a'; g.fillRect(X(0) - 0.006 * PPM, Y(SHEET.endY - 1.2), 0.013 * PPM, (SHEET.endY - 1.2 - (SHEET.startY + 1.2)) * PPM);
   // hacks
@@ -50,13 +55,13 @@ export function iceCanvas({ logos = true } = {}) {
 
   // pebble: thousands of tiny bright droplets
   for (let i = 0; i < 60000; i++) {
-    g.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.35})`; g.fillRect(r() * W, r() * H, 1.3, 1.3);
+    g.fillStyle = `rgba(255,255,255,${0.03 + r() * 0.1})`; g.fillRect(r() * W, r() * H, 1.3, 1.3);
   }
   return c;
 }
 
-export function iceTexture(renderer) {
-  const t = new THREE.CanvasTexture(iceCanvas());
+export function iceTexture(renderer, swap = false) {
+  const t = new THREE.CanvasTexture(iceCanvas({ swap }));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   t.generateMipmaps = true;
@@ -83,12 +88,4 @@ export function dotTexture() {
   grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.6, 'rgba(255,255,255,0.9)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grd; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill();
   return new THREE.CanvasTexture(c);
-}
-
-export function bannerTexture(text, bg = '#0f2a66', fg = '#fff') {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
-  const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 128);
-  g.fillStyle = fg; g.font = '900 72px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 512, 68);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

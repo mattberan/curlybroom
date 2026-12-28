@@ -72,7 +72,7 @@ Starter library:
 Feedback after each attempt: ghost replay of your previous attempt and of the unswept stone, a sweep timeline (when and how hard you swept), and where it stopped compared with the target.
 
 ## Visuals
-Realistic sheet: pebbled, reflective ice, painted house rings, granite stones, arena lighting. Curlers are simple and stylized at first. Four views, C forward and X back, stopping at each end: sweeper (default in Sweep drills), skip (default in Skip mode), skip low (just above the ice), and see the line (low, locked onto the stone's exact current heading, for judging line rather than weight).
+Realistic sheet: pebbled, reflective ice, painted house rings, granite stones. The rink (`src/render/arena.js`) is modelled on a real six-sheet club: cream walls, glulam beams, white ducts, alternating blue and red houses, scoreboards and flags at the far end, a lounge window behind the thrower. No real club or sponsor marks. Curlers are simple and stylized at first. Four views, C forward and X back, stopping at each end: sweeper (default in Sweep drills), skip (default in Skip mode), skip low (just above the ice), and see the line (low, locked onto the stone's exact current heading, for judging line rather than weight).
 
 ## Build stages (small, each one playable)
 0. **Scaffold:** Vite + Three.js, a regulation-size sheet, cameras.

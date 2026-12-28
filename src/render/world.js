@@ -3,7 +3,8 @@ const BAND_N = 160;
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SHEET } from '../physics.js';
 import { Figure } from './simplefigure.js';
-import { iceTexture, graniteTexture, dotTexture, bannerTexture, SHEET_LEN } from './textures.js';
+import { buildArena } from './arena.js';
+import { graniteTexture, dotTexture, SHEET_LEN } from './textures.js';
 
 // sim (x, y) -> world (x, 0, -y)
 export const W = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
@@ -15,82 +16,32 @@ export class World {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(lite ? 1.75 : 2, window.devicePixelRatio));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92;
+    r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.95; // keeps the ring and handle colours true
     const scene = this.scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1530);
-    scene.fog = new THREE.Fog(0x0b1530, 40, 95);
+    scene.background = new THREE.Color(0xe6e0d2);
+    scene.fog = new THREE.Fog(0xe6e0d2, 45, 160);
     const pm = new THREE.PMREMGenerator(r);
-    scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.05, 200);
     this.camPos = new THREE.Vector3(0, 1.8, 4); this.camLook = new THREE.Vector3(0, 0, -10);
 
-    scene.add(new THREE.HemisphereLight(0xdde8ff, 0x1a2440, 0.7));
-    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd8cdbb, 1.15));
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1.25);
     sun.position.set(3, 14, 4); sun.castShadow = true;
     sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
     const sc = sun.shadow.camera; sc.left = -5; sc.right = 5; sc.top = 6; sc.bottom = -6; sc.near = 1; sc.far = 40;
     sun.shadow.bias = -0.0005;
     scene.add(sun, sun.target);
 
-    this.buildArena();
+    buildArena(scene, r);
+
     this.stoneMeshes = new Map();
     this.granite = graniteTexture();
     this.sweeperFigs = {};
     this.dotTex = dotTexture();
     this.buildOverlays();
     this.skipFig = new Figure(scene, { jacket: 0x1d3f8f, padColor: 0x1d3f8f });
-  }
-
-  buildArena() {
-    const scene = this.scene;
-    const mid = (SHEET.endY + SHEET.startY) / 2;
-    const iceTex = iceTexture(this.renderer);
-    const iceMat = new THREE.MeshPhysicalMaterial({
-      map: iceTex, roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06,
-      envMapIntensity: 0.6,
-    });
-    const geo = new THREE.PlaneGeometry(SHEET.width, SHEET_LEN);
-    for (const off of [0, -5.0, 5.0]) {
-      const m = new THREE.Mesh(geo, off === 0 ? iceMat : iceMat.clone());
-      m.rotation.x = -Math.PI / 2; m.position.set(off, 0, -mid); m.receiveShadow = true;
-      scene.add(m);
-      // dividers / bumpers
-      for (const sx of [-1, 1]) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, SHEET_LEN),
-          new THREE.MeshStandardMaterial({ color: 0x141a26, roughness: 0.7 }));
-        b.position.set(off + sx * (SHEET.width / 2 + 0.06), 0.045, -mid); b.castShadow = b.receiveShadow = true;
-        scene.add(b);
-      }
-    }
-    // floor beyond the sheets
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 120), new THREE.MeshStandardMaterial({ color: 0x0d1424, roughness: 0.9 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.01, -mid); scene.add(floor);
-    // end walls with banners
-    for (const [z, txt] of [[-(SHEET.endY + 0.3), 'CURLYBROOM  •  SWEEP TRAINING CENTRE'], [-(SHEET.startY - 0.3), 'CURLYBROOM']]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(18, 1.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x0f2a66, roughness: 0.6 }));
-      wall.position.set(0, 0.6, z); scene.add(wall);
-      const ban = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.1), new THREE.MeshBasicMaterial({ map: bannerTexture(txt) }));
-      ban.position.set(0, 0.6, z + (z < 0 && z < -20 ? 0.11 : -0.11)); if (z > -20) ban.rotation.y = Math.PI; scene.add(ban);
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.2), new THREE.MeshPhysicalMaterial({ color: 0x88aacc, transparent: true, opacity: 0.08, roughness: 0.05 }));
-      glass.position.set(0, 2.3, z); if (z > -20) glass.rotation.y = Math.PI; scene.add(glass);
-    }
-    // side walls + stands silhouette
-    for (const sx of [-1, 1]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.1, 50), new THREE.MeshStandardMaterial({ color: 0x0f2a66, roughness: 0.6 }));
-      wall.position.set(sx * 8.2, 0.55, -mid); scene.add(wall);
-      const stands = new THREE.Mesh(new THREE.BoxGeometry(6, 5, 50), new THREE.MeshStandardMaterial({ color: 0x0a1020, roughness: 1 }));
-      stands.position.set(sx * 11.5, 1.5, -mid); stands.rotation.z = sx * 0.55; scene.add(stands);
-    }
-    // ceiling light rows (emissive panels) — the reflections sell the ice
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    for (let z = SHEET.startY; z < SHEET.endY; z += 4.5)
-      for (const x of [-5, 0, 5]) {
-        const p = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.45), lightMat);
-        p.rotation.x = Math.PI / 2; p.position.set(x, 9, -z); scene.add(p);
-      }
-    const fill = new THREE.PointLight(0xffffff, 40, 30, 1.6); fill.position.set(0, 7, -SHEET.teeY); scene.add(fill);
-    const fill2 = new THREE.PointLight(0xffffff, 30, 30, 1.6); fill2.position.set(0, 7, -8); scene.add(fill2);
   }
 
   buildOverlays() {
