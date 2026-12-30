@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { VoiceRecorder } from './voice.js';
 import { isTouch, initTouch } from './touch.js';
+import { Tutorial } from './tutorial.js';
 
 const $ = id => document.getElementById(id);
 const T = SHEET.teeY, R = SHEET.stoneR;
@@ -129,6 +130,7 @@ function buildMenu() {
   syncBuilderUI();
   $('btn-settings').onclick = openSettings;
   $('btn-help').onclick = () => $('help').classList.remove('hidden');
+  $('btn-tour').onclick = startTraining; $('help-tour').onclick = startTraining;
   $('help-close').onclick = () => $('help').classList.add('hidden');
   $('res-retry').onclick = retry; $('res-next').onclick = next; $('res-menu').onclick = openMenu;
 }
@@ -138,6 +140,23 @@ function startScenario(sc) {
   paused = false; loadScenario(sc);
   if (TOUCH) { touchUpdate(); resize(); }
 }
+// ---------- training (opt-in guided tour) ------------------------------------------
+let tutPrev = null;
+const tut = new Tutorial({
+  game, input,
+  play(sc, mode) {
+    tutPrev ??= { mode: game.mode, player: game.playerId };
+    game.mode = mode; game.thrower = 'scripted'; if (mode === 'sweep') game.setPlayer('L');
+    $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); $('results').classList.add('hidden');
+    camMode = mode === 'sweep' ? 'sweeper' : 'skip'; paused = false; loadScenario(sc);
+  },
+  exit() {
+    if (tutPrev) { game.mode = tutPrev.mode; game.setPlayer(tutPrev.player); tutPrev = null; }
+    game.thrower = settings.thrower;
+    loadScenario(builder.scenario()); openMenu();
+  },
+}, $('tut'));
+const startTraining = () => { audio.unlock(); $('help').classList.add('hidden'); tut.start(); };
 function openMenu() { paused = true; audio.silence(); $('menu').classList.remove('hidden'); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); }
 function retry() { if (!$('menu').classList.contains('hidden')) return; loadScenario(currentSc); }
 // N: next preset drill, a new Busy End / Full House layout, or the same custom throw again
@@ -201,18 +220,19 @@ $('set-reset').onclick = () => { settings = { ...DEFAULT_SETTINGS, ...UI_DEFAULT
 // ---------- keys -------------------------------------------------------------
 const throwIt = () => {
   audio.unlock();
-  if (paused) return;
+  if (paused || (tut.active && tut.step.noThrow)) return;
   if (game.state === 'aim') { game.throwCalled(); showPrompt(); }
   else if (game.state === 'ready') { game.start(); showPrompt(); }
   else if (game.state === 'done') retry();
 };
 input.on(' ', throwIt);
 input.on('r', retry);
-input.on('n', () => { if (game.state === 'done') next(); });
+input.on('n', () => { if (game.state === 'done' && !tut.active) next(); });
 input.on('escape', () => {
   if (!$('voice').classList.contains('hidden')) { recorder.close(); return openSettings(); }
   if (!$('settings').classList.contains('hidden')) return $('settings').classList.add('hidden');
   if (!$('help').classList.contains('hidden')) return $('help').classList.add('hidden');
+  if (tut.active) return tut.exit();
   if ($('menu').classList.contains('hidden')) openMenu(); else if (game.sc) { $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); paused = false; }
 });
 const aimKey = (fn) => () => { if (game.state === 'aim') { fn(game.callAim); showPrompt(); } };
@@ -594,7 +614,7 @@ function frame(now) {
     const ev = game.sim.events;
     for (let i = prevEvents; i < ev.length; i++) if (ev[i].type === 'hit') { audio.hit(0.8); if (TOUCH) navigator.vibrate?.(25); }
     prevEvents = ev.length;
-    if (game.state === 'done' && $('results').classList.contains('hidden') && !game.shownResults) { game.shownResults = true; 
+    if (game.state === 'done' && $('results').classList.contains('hidden') && !game.shownResults && !tut.active) { game.shownResults = true; 
       // the menu or a new throw may have come up in the meantime
       const res = game.result; setTimeout(() => { if (game.result !== res) return; if (paused) game.shownResults = false; else showResults(); }, game.success ? 2800 : 700); }
     if (game.state === 'ready' || game.state === 'aim') prevEvents = 0;
@@ -609,6 +629,7 @@ function frame(now) {
     const sh = game.sim.shooter;
     audio.update(sh && sh.active ? Math.hypot(sh.vx, sh.vy) : 0, game.state === 'running' ? game.sweepers : [], now / 1000);
     hud(); touchUpdate?.();
+    tut.update(dt);
   }
   world.render();
   requestAnimationFrame(frame);

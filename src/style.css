@@ -189,3 +189,28 @@ button.go:hover { background: #6dffb7; }
 /* the lit call button says it already; keep the far end of the sheet clear */
 .touch #names, .touch #hud:has(#dock[data-state=running]) #call { display: none; }
 #t-calls { grid-auto-rows: 1fr; } #t-calls b { font-size: 15px; }
+/* training */
+.tour { margin: 10px 0 2px; background: rgba(51,255,153,.12); border-color: rgba(51,255,153,.55); color: var(--acc); }
+.tour:hover { background: rgba(51,255,153,.22); }
+.tour small { color: var(--ink); opacity: .7; font-weight: 600; }
+body.tut #scn { display: none; }
+body.tut-nothrow #prompt { display: none; }
+#tut { top: 14px; left: 14px; width: 400px; z-index: 5; }
+#tut .tt-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: .15em; font-weight: 800; opacity: .8; }
+#tut .tt-top button { padding: 2px 8px; font-size: 12px; }
+#tt-title { font-size: 22px; font-weight: 900; margin: 4px 0 6px; color: var(--acc); }
+#tt-body { font-size: 14px; line-height: 1.45; }
+#tut b.key, #skipcalls b.key { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 4px; background: rgba(255,255,255,.18); text-align: center; }
+#tt-meter { position: relative; height: 14px; margin-top: 10px; border-radius: 7px; background: rgba(255,255,255,.12); overflow: hidden; }
+#tt-meter .tt-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--acc); }
+#tt-meter i { display: none; position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.7); }
+#tt-meter.m-pressure i:first-of-type { display: block; left: 70%; }
+#tt-meter.m-angle .tt-fill { width: 6px; border-radius: 3px; left: calc(50% - 3px); }
+#tt-meter.m-angle i { display: block; } #tt-meter.m-angle i:first-of-type { left: 20%; } #tt-meter.m-angle i:last-of-type { left: 80%; }
+#tt-status { min-height: 20px; margin-top: 8px; font-weight: 800; font-size: 14px; }
+#tt-status.ok { color: var(--acc); } #tt-status.bad { color: #ff9a6b; }
+#tut .tt-btns { display: flex; justify-content: space-between; margin-top: 8px; }
+#tut button.go { background: var(--acc); color: #04220f; border-color: var(--acc); }
+#tut button:disabled { opacity: .35; cursor: default; }
+#btn-tour { margin-bottom: 12px; }
+body.tut #prompt.top { left: 430px; right: 232px; transform: none; text-align: center; font-size: 19px; }

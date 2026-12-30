@@ -58,6 +58,9 @@ The skip sets the line with the broom (A D) and shows weight by moving a glowing
 ## Phones and tablets
 `src/touch.js`, used when the device has no mouse (or with `?touch=1`). Skip mode only for now. Drag sideways for the broom and up or down for the weight; past the back line the drag steps through takeouts. Calls, turn, view (High / Low / Line) and Throw are buttons in a dock beside the ice: the 3D view is sized to the space left over, so nothing covers the house. The menu is a list of shots, with the builder behind a button. Next: scrub-to-sweep, then a home screen app.
 
+## Training (opt-in)
+A guided tour started from the menu ("New here? Try the training") or the help screen. It's never shown automatically. Twelve short steps on real throws (`src/tutorial.js`): watch a throw your teammates sweep, tap W, hold S, broom angle, follow the skip on a throw 1 m light, brooms up near stones, then skip mode (broom, weight band, sweep range, calls). Practice steps move on by themselves once done. Every step can be skipped, Back replays the previous step, and Esc or ✕ returns to the menu with your settings unchanged. The training throws are counter-clockwise open-ice draws; a test checks the sweep throw needs sweeping and is makeable by a crew following the skip.
+
 ## Scenario system
 Each scenario is a JSON file containing: stones already on the sheet, the throw (release speed, line, spin), the ice profile, the target, and the AI skip's call logic.
 

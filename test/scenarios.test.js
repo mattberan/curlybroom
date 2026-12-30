@@ -45,3 +45,20 @@ test('weight spot steps through the house and into takeouts', () => {
   assert.equal(weightName(-0.4).n, 'Top of the 4-foot');
   assert.equal(weightName(-5).n, 'Guard');
 });
+
+test('training throws: the watch throw goes in, the sweep throw needs sweeping and a crew following the skip makes it', async () => {
+  const { TRAINING_SHOTS: { WATCH, SWEEP } } = await import('../src/tutorial.js');
+  const { Game } = await import('../src/game.js');
+  const { DEFAULT_SETTINGS } = await import('../src/physics.js');
+  const run = (sc, how) => {
+    const g = new Game(DEFAULT_SETTINGS); g.mode = 'sweep'; g.load(sc); if (how === 'ai') for (const s of g.sweepers) s.ai = true; g.start();
+    for (let n = 0; g.state === 'running' && n < 240 * 70; n++) {
+      const w = how === 'obey' && (g.call.plan || []).find(p => p.id === g.player.id);
+      g.update(w ? { pressure: 0.6, angle: w.angle, mode: 'perp' } : { pressure: 0, angle: 0, mode: 'perp' });
+    }
+    return g.success;
+  };
+  assert.ok(run(WATCH, 'ai'), 'watch throw should go in');
+  assert.ok(!run(SWEEP, 'idle'), 'sweep throw should need sweeping');
+  assert.ok(run(SWEEP, 'obey'), 'sweep throw should be makeable following the skip');
+});
